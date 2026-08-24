@@ -6,6 +6,7 @@ memory/
 lessons/
 docs/
 .cursor/
+reference/
 
 # --- Secrets ---
 .env
