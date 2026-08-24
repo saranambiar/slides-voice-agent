@@ -10,6 +10,7 @@ import { buildPrompt } from "../agent/prompt";
 import { flushTelemetry, type SessionTrace } from "../observability/sessionTrace";
 import { executeTool, functionPayload } from "../state/tools";
 import type { ProductAction, ProductState } from "../state/types";
+import { silentPcmFrame } from "./silence";
 import { mapVoiceStatus } from "./voiceStatus";
 
 type Options = {
@@ -104,7 +105,10 @@ export function useVoiceRuntime({ state, dispatch, trace, download, onStatus, on
       trace.requestId = msg.request_id ?? session.getId();
       record("Welcome", msg);
     };
-    const onSettings = (msg: unknown) => record("SettingsApplied", msg);
+    const onSettings = (msg: unknown) => {
+      session.sendAudio(silentPcmFrame());
+      record("SettingsApplied", msg);
+    };
     const onThinking = (msg: unknown) => {
       thinkingRef.current = true;
       interruptedRef.current = false;
@@ -128,8 +132,14 @@ export function useVoiceRuntime({ state, dispatch, trace, download, onStatus, on
       record("AgentAudioDone", {});
       emitStatus();
     };
-    const onError = (msg: { description?: string; message?: string }) => {
-      errorRef.current = msg.description || msg.message || "Voice session error";
+    const onError = (msg: { description?: string; message?: string; code?: string }) => {
+      if (msg.code === "CLIENT_MESSAGE_TIMEOUT") {
+        errorRef.current =
+          "Deepgram did not receive microphone audio. Use Chrome at http://localhost:5173, allow the mic, and close extra tabs.";
+        stop();
+      } else {
+        errorRef.current = msg.description || msg.message || "Voice session error";
+      }
       record("Error", msg);
       emitStatus();
     };
@@ -156,11 +166,12 @@ export function useVoiceRuntime({ state, dispatch, trace, download, onStatus, on
       session.off("warning", onWarning);
       session.off("function-call-request", onFn);
     };
-  }, [dispatch, emitStatus, session, trace]);
+  }, [dispatch, emitStatus, session, stop, trace]);
 
   useEffect(() => {
+    if (connection !== "connected") return;
     session.updatePrompt(buildPrompt(state));
-  }, [session, state]);
+  }, [connection, session, state]);
 
   useEffect(() => {
     const user = [...conversation].reverse().find((entry) => entry.role === "user")?.content ?? "";

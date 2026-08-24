@@ -89,15 +89,20 @@ export class SessionTrace {
   }
 }
 
+export const TELEMETRY_BATCH_SIZE = 80;
+
 export async function flushTelemetry(events: TraceEvent[]) {
   if (!events.length) return;
-  try {
-    await fetch("/api/session-events", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ events }),
-    });
-  } catch {
-    // Telemetry is best-effort.
+  for (let index = 0; index < events.length; index += TELEMETRY_BATCH_SIZE) {
+    const batch = events.slice(index, index + TELEMETRY_BATCH_SIZE);
+    try {
+      await fetch("/api/session-events", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ events: batch }),
+      });
+    } catch {
+      // Telemetry is best-effort.
+    }
   }
 }

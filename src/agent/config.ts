@@ -42,6 +42,8 @@ export function buildAgentSessionConfig(options: BuildConfigOptions): AgentSessi
     auth,
     url: options.url,
     tags: ["mafia-court", "take-home"],
+    keepAliveInterval: 4_000,
+    reconnect: { enabled: true, maxAttempts: 3, baseDelay: 1_000, maxDelay: 8_000 },
     audio: {
       input: { encoding: "linear16", sampleRate: 16_000 },
       output: { encoding: "linear16", sampleRate: 24_000 },

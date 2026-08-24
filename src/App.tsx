@@ -103,7 +103,11 @@ export default function App() {
   );
 
   return (
-    <AgentProvider config={config} playerSampleRate={24_000}>
+    <AgentProvider
+      config={config}
+      playerSampleRate={24_000}
+      microphoneOptions={{ sampleRate: 16_000, echoCancellation: true, noiseSuppression: true }}
+    >
       <CourtApp />
     </AgentProvider>
   );

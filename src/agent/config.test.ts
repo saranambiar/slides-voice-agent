@@ -18,5 +18,7 @@ describe("agent session config", () => {
     expect(think[0]?.provider).toMatchObject({ type: "open_ai", model: "gpt-4o-mini" });
     expect(think.some((entry) => entry.provider.model === "gpt-4.1-mini")).toBe(true);
     expect(think.some((entry) => entry.provider.model.includes("gemini-3.1"))).toBe(false);
+    expect(config.keepAliveInterval).toBe(4_000);
+    expect(config.reconnect).toMatchObject({ maxAttempts: 3 });
   });
 });
