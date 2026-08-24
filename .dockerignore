@@ -1,0 +1,15 @@
+node_modules
+dist
+.git
+.venv
+backend/tests
+evals/results
+*.md
+.env
+.cursor
+AGENTS.md
+tasks
+memory
+lessons
+docs
+reference

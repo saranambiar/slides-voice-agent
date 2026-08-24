@@ -1,0 +1,1 @@
+"""Mafia Court FastAPI application."""

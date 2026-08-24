@@ -1,0 +1,50 @@
+{
+  "name": "mafia-court",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "concurrently -k -n web,api -c cyan,magenta \"npm run dev:frontend\" \"npm run dev:backend\"",
+    "dev:frontend": "vite",
+    "dev:backend": "python3 -m uvicorn mafia_court.app:app --reload --app-dir backend --host 0.0.0.0 --port 8000",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "lint": "eslint .",
+    "typecheck": "tsc -b --pretty false",
+    "test:frontend": "vitest run",
+    "test:backend": "python3 -m pytest backend/tests -q",
+    "test": "tsx scripts/test.ts",
+    "eval:agent": "tsx evals/runAgentEval.ts",
+    "verify": "tsx scripts/verify.ts"
+  },
+  "dependencies": {
+    "@deepgram/agents": "^0.1.1",
+    "@deepgram/react": "^0.1.0",
+    "html2canvas": "^1.4.1",
+    "jspdf": "^3.0.1",
+    "react": "^19.1.1",
+    "react-dom": "^19.1.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.33.0",
+    "@testing-library/jest-dom": "^6.7.0",
+    "@testing-library/react": "^16.3.0",
+    "@testing-library/user-event": "^14.6.1",
+    "@types/node": "^22.17.2",
+    "@types/react": "^19.1.10",
+    "@types/react-dom": "^19.1.7",
+    "@vitejs/plugin-react": "^4.7.0",
+    "concurrently": "^9.2.0",
+    "eslint": "^9.33.0",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "eslint-plugin-react-refresh": "^0.4.20",
+    "globals": "^16.3.0",
+    "jsdom": "^26.1.0",
+    "tsx": "^4.20.3",
+    "typescript": "^5.9.2",
+    "typescript-eslint": "^8.39.1",
+    "vite": "^6.3.5",
+    "vitest": "^3.2.4",
+    "ws": "^8.18.3"
+  }
+}
