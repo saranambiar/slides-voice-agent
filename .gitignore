@@ -1,0 +1,35 @@
+# --- Agent workflow ---
+AGENTS.md
+agents.md
+tasks/
+memory/
+lessons/
+docs/
+.cursor/
+
+# --- Secrets ---
+.env
+.env.*
+!.env.example
+
+# --- Dependencies ---
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# --- Build / cache ---
+dist/
+build/
+.next/
+.turbo/
+.cache/
+coverage/
+
+# --- OS / editor ---
+.DS_Store
+Thumbs.db
+*.log
+.vscode/
+.idea/
