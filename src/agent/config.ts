@@ -4,9 +4,19 @@ import { GREETING, buildPrompt } from "./prompt";
 import type { ProductState } from "../state/types";
 
 export const DEFAULT_LISTEN_MODEL = "flux-general-en";
-export const DEFAULT_THINK_PROVIDER = "google";
-export const DEFAULT_THINK_MODEL = "gemini-3.1-flash-lite";
+export const DEFAULT_THINK_PROVIDER = "open_ai";
+export const DEFAULT_THINK_MODEL = "gpt-4o-mini";
 export const DEFAULT_SPEAK_MODEL = "flux-kit-en";
+
+/** Ordered fallbacks if the primary managed LLM is unavailable on the project. */
+export const THINK_FALLBACKS = [{ type: "open_ai", model: "gpt-4.1-mini" }] as const;
+
+function thinkProvider(type: string, model: string) {
+  if (type === "google") {
+    return { type: "google" as const, version: "v1beta" as const, model, temperature: 0.3 };
+  }
+  return { type: "open_ai" as const, model, temperature: 0.3 };
+}
 
 type BuildConfigOptions = {
   tokenFactory?: () => Promise<string>;
@@ -21,7 +31,7 @@ type BuildConfigOptions = {
 
 export function buildAgentSessionConfig(options: BuildConfigOptions): AgentSessionConfig {
   const listenModel = options.listenModel || DEFAULT_LISTEN_MODEL;
-  const thinkProvider = options.thinkProvider || DEFAULT_THINK_PROVIDER;
+  const thinkProviderType = options.thinkProvider || DEFAULT_THINK_PROVIDER;
   const thinkModel = options.thinkModel || DEFAULT_THINK_MODEL;
   const speakModel = options.speakModel || DEFAULT_SPEAK_MODEL;
   const auth = options.apiKey
@@ -46,15 +56,20 @@ export function buildAgentSessionConfig(options: BuildConfigOptions): AgentSessi
           keyterms: ["Mafia", "Doctor", "Detective", "Godfather", "self-save", "runoff"],
         },
       },
-      think: {
-        provider: {
-          type: thinkProvider === "open_ai" ? "open_ai" : "google",
-          model: thinkModel,
-          temperature: 0.3,
+      think: [
+        {
+          provider: thinkProvider(thinkProviderType, thinkModel),
+          prompt: buildPrompt(options.state),
+          functions: AGENT_FUNCTIONS,
         },
-        prompt: buildPrompt(options.state),
-        functions: AGENT_FUNCTIONS,
-      },
+        ...THINK_FALLBACKS.filter(
+          (fallback) => !(fallback.type === thinkProviderType && fallback.model === thinkModel),
+        ).map((fallback) => ({
+          provider: thinkProvider(fallback.type, fallback.model),
+          prompt: buildPrompt(options.state),
+          functions: AGENT_FUNCTIONS,
+        })),
+      ],
       speak: {
         provider: {
           type: "deepgram",
