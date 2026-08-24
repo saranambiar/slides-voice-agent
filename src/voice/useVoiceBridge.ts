@@ -1,0 +1,140 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+
+type ToolCall = { id?: string; name: string; arguments?: string };
+
+type Options = {
+  onToolCall: (call: ToolCall) => Promise<string>;
+  onInterruption: () => void;
+  onCaption: (caption: string) => void;
+};
+
+type VoiceStatus = "idle" | "connecting" | "listening" | "thinking" | "speaking" | "error";
+
+const INPUT_SAMPLE_RATE = 16_000;
+const OUTPUT_SAMPLE_RATE = 24_000;
+
+function downsampleToPcm16(input: Float32Array, sourceRate: number): ArrayBuffer {
+  const ratio = sourceRate / INPUT_SAMPLE_RATE;
+  const output = new Int16Array(Math.floor(input.length / ratio));
+  for (let index = 0; index < output.length; index += 1) {
+    const sample = Math.max(-1, Math.min(1, input[Math.floor(index * ratio)] ?? 0));
+    output[index] = sample < 0 ? sample * 0x8000 : sample * 0x7fff;
+  }
+  return output.buffer;
+}
+
+export function useVoiceBridge({ onToolCall, onInterruption, onCaption }: Options) {
+  const [status, setStatus] = useState<VoiceStatus>("idle");
+  const socketRef = useRef<WebSocket | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const inputContextRef = useRef<AudioContext | null>(null);
+  const outputContextRef = useRef<AudioContext | null>(null);
+  const processorRef = useRef<ScriptProcessorNode | null>(null);
+  const playbackRef = useRef(0);
+  const sourcesRef = useRef(new Set<AudioBufferSourceNode>());
+
+  const stop = useCallback(() => {
+    socketRef.current?.close();
+    socketRef.current = null;
+    processorRef.current?.disconnect();
+    processorRef.current = null;
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    streamRef.current = null;
+    void inputContextRef.current?.close();
+    inputContextRef.current = null;
+    void outputContextRef.current?.close();
+    outputContextRef.current = null;
+    sourcesRef.current.clear();
+    setStatus("idle");
+  }, []);
+
+  const play = useCallback(async (bytes: ArrayBuffer) => {
+    const context = outputContextRef.current ?? new AudioContext({ sampleRate: OUTPUT_SAMPLE_RATE });
+    outputContextRef.current = context;
+    if (context.state === "suspended") await context.resume();
+    const pcm = new Int16Array(bytes);
+    const buffer = context.createBuffer(1, pcm.length, OUTPUT_SAMPLE_RATE);
+    const channel = buffer.getChannelData(0);
+    for (let index = 0; index < pcm.length; index += 1) channel[index] = pcm[index] / 0x8000;
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    source.connect(context.destination);
+    source.onended = () => sourcesRef.current.delete(source);
+    sourcesRef.current.add(source);
+    playbackRef.current = Math.max(playbackRef.current, context.currentTime + 0.03);
+    source.start(playbackRef.current);
+    playbackRef.current += buffer.duration;
+  }, []);
+
+  const start = useCallback(async () => {
+    try {
+      setStatus("connecting");
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      });
+      streamRef.current = stream;
+      const input = new AudioContext();
+      inputContextRef.current = input;
+      if (input.state === "suspended") await input.resume();
+      const source = input.createMediaStreamSource(stream);
+      const processor = input.createScriptProcessor(2048, 1, 1);
+      processorRef.current = processor;
+      processor.onaudioprocess = (event) => {
+        const socket = socketRef.current;
+        if (socket?.readyState === WebSocket.OPEN) {
+          socket.send(downsampleToPcm16(event.inputBuffer.getChannelData(0), input.sampleRate));
+        }
+      };
+      source.connect(processor);
+      const silentOutput = input.createGain();
+      silentOutput.gain.value = 0;
+      processor.connect(silentOutput);
+      silentOutput.connect(input.destination);
+
+      const protocol = location.protocol === "https:" ? "wss:" : "ws:";
+      const socket = new WebSocket(`${protocol}//${location.host}/ws/voice`);
+      socket.binaryType = "arraybuffer";
+      socketRef.current = socket;
+      socket.onopen = () => setStatus("listening");
+      socket.onmessage = async (event) => {
+        if (event.data instanceof ArrayBuffer) {
+          await play(event.data);
+          return;
+        }
+        const message = JSON.parse(String(event.data)) as {
+          type: string;
+          state?: VoiceStatus;
+          speaker?: string;
+          text?: string;
+          id?: string;
+          name?: string;
+          arguments?: string;
+        };
+        if (message.type === "voice_state" && message.state) setStatus(message.state);
+        if (message.type === "transcript" && message.speaker === "agent") onCaption(message.text ?? "");
+        if (message.type === "interruption") {
+          sourcesRef.current.forEach((source) => source.stop());
+          sourcesRef.current.clear();
+          playbackRef.current = 0;
+          onInterruption();
+          setStatus("listening");
+        }
+        if (message.type === "tool_call" && message.name) {
+          const content = await onToolCall({ id: message.id, name: message.name, arguments: message.arguments });
+          socket.send(JSON.stringify({ type: "function_call_response", id: message.id, name: message.name, content }));
+        }
+        if (message.type === "voice_error") setStatus("error");
+      };
+      socket.onclose = () => {
+        if (socketRef.current === socket) setStatus("idle");
+      };
+      socket.onerror = () => setStatus("error");
+    } catch {
+      stop();
+      setStatus("error");
+    }
+  }, [onCaption, onInterruption, onToolCall, play, stop]);
+
+  useEffect(() => stop, [stop]);
+  return { status, start, stop };
+}

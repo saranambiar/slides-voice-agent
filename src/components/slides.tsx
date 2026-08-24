@@ -1,15 +1,23 @@
-import { RULE_LIST, optionLabel } from "../content/manifest";
+import { RULE_LIST, optionLabel, slideById } from "../content/manifest";
+import type { ReactNode } from "react";
 import type { ProductState } from "../state/types";
+
+function SlideHeading({ id }: { id: ProductState["currentSlideId"] }) {
+  const slide = slideById(id);
+  return (
+    <>
+      <p className="kicker">{slide.kicker}</p>
+      <h2 className="headline slide-title" data-font-role="headline">{slide.title}</h2>
+    </>
+  );
+}
 
 export function OverviewSlide() {
   return (
     <article className="slide-grid">
       <div className="span-12">
-        <p className="kicker" data-font-role="label">The game</p>
-        <h2 className="headline" data-font-role="headline" style={{ fontSize: "var(--text-headline-xl)", margin: "0 0 16px" }}>
-          Someone Is Lying Already
-        </h2>
-        <p data-font-role="body" style={{ fontSize: "var(--text-body-lg)", maxWidth: 720 }}>
+        <SlideHeading id="overview" />
+        <p className="slide-lede" data-font-role="body">
           Mafia versus the town. Lying is mandatory. Taking it personally is technically optional.
         </p>
       </div>
@@ -39,9 +47,8 @@ export function RolesSlide() {
   ];
   return (
     <article>
-      <p className="kicker">The table</p>
-      <h2 className="headline" data-font-role="headline" style={{ fontSize: "var(--text-headline-lg)" }}>The Usual Suspects</h2>
-      <div className="slide-grid" style={{ marginTop: 24 }}>
+      <SlideHeading id="roles" />
+      <div className="slide-grid slide-content">
         {roles.map(([title, copy]) => (
           <div className="span-4 role-card" key={title}>
             <h3>{title}</h3>
@@ -63,9 +70,8 @@ export function NightSlide() {
   ];
   return (
     <article>
-      <p className="kicker">Eyes closed</p>
-      <h2 className="headline" data-font-role="headline" style={{ fontSize: "var(--text-headline-lg)" }}>Night Shift</h2>
-      <div style={{ marginTop: 24 }}>
+      <SlideHeading id="night_phase" />
+      <div className="slide-content">
         {steps.map((step, index) => (
           <div className="phase-item" key={step} style={{ marginBottom: 12 }}>
             <h3>{String(index + 1).padStart(2, "0")}</h3>
@@ -86,9 +92,8 @@ export function DaySlide() {
   ];
   return (
     <article>
-      <p className="kicker">Eyes open</p>
-      <h2 className="headline" data-font-role="headline" style={{ fontSize: "var(--text-headline-lg)" }}>The Public Trial</h2>
-      <div className="slide-grid" style={{ marginTop: 24 }}>
+      <SlideHeading id="day_phase" />
+      <div className="slide-grid slide-content">
         {steps.map((step) => (
           <div className="span-6 phase-item" key={step}>
             <p>{step}</p>
@@ -102,22 +107,13 @@ export function DaySlide() {
 export function DisputesSlide() {
   return (
     <article>
-      <p className="kicker">Variants, not commandments</p>
-      <h2 className="headline" data-font-role="headline" style={{ fontSize: "var(--text-headline-lg)" }}>
-        The Rules Everyone Fights About
-      </h2>
-      <div className="slide-grid" style={{ marginTop: 24 }}>
+      <SlideHeading id="rule_disputes" />
+      <p className="slide-lede">There is no universal Mafia constitution. Pick the versions that keep this table moving.</p>
+      <div className="dispute-list">
         {RULE_LIST.map((rule) => (
-          <div className="span-6 rule-card" key={rule.id}>
-            <h3>{rule.prompt}</h3>
-            <p className="muted">{rule.description}</p>
-            <div style={{ marginTop: 12, display: "flex", gap: 8, flexWrap: "wrap" }}>
-              {rule.options.map((option) => (
-                <span className="chip" key={option.value}>
-                  {option.label}
-                </span>
-              ))}
-            </div>
+          <div className="dispute-row" key={rule.id}>
+            <strong>{rule.prompt}</strong>
+            <span className="muted">{rule.options.map((option) => option.label).join(" or ")}</span>
           </div>
         ))}
       </div>
@@ -125,21 +121,19 @@ export function DisputesSlide() {
   );
 }
 
-export function AgreementSlide({
+export function AgreementDocument({
   state,
-  onDownload,
+  action,
 }: {
   state: ProductState;
-  onDownload: () => void;
+  action?: ReactNode;
 }) {
   const today = new Date().toISOString().slice(0, 10);
   return (
     <article className="agreement" data-agreement-surface="true">
       <span className="stamp">Ratified</span>
-      <p className="kicker">House rules · revision {state.rulesRevision}</p>
-      <h2 className="headline" data-font-role="headline" style={{ fontSize: "var(--text-headline-lg)", maxWidth: "80%" }}>
-        Friendship Preservation Agreement
-      </h2>
+      <p className="kicker">House rules</p>
+      <h2 className="headline slide-title" data-font-role="headline">Friendship Preservation Agreement</h2>
       <p data-font-role="body">
         This group agrees to the following Mafia house rules so nobody has to reconstruct them from vibes after midnight.
       </p>
@@ -161,14 +155,10 @@ export function AgreementSlide({
           );
         })}
       </div>
-      <p className="muted" style={{ marginTop: 24 }}>
-        Dated {today}. Friendships temporarily preserved. Legally binding in absolutely no jurisdiction.
+      <p className="muted agreement-footer">
+        Dated {today}. Your rules are now legally binding in absolutely no jurisdiction.
       </p>
-      <div style={{ marginTop: 24 }}>
-        <button className="btn btn-positive" type="button" onClick={onDownload}>
-          Download PDF
-        </button>
-      </div>
+      {action ? <div className="agreement-action">{action}</div> : null}
     </article>
   );
 }

@@ -1,4 +1,4 @@
-import type { AgentSessionConfig } from "@deepgram/react";
+import type { AgentSessionConfig } from "@deepgram/agents";
 import { AGENT_FUNCTIONS } from "./functions";
 import { GREETING, buildPrompt } from "./prompt";
 import type { ProductState } from "../state/types";
@@ -7,9 +7,6 @@ export const DEFAULT_LISTEN_MODEL = "flux-general-en";
 export const DEFAULT_THINK_PROVIDER = "open_ai";
 export const DEFAULT_THINK_MODEL = "gpt-4o-mini";
 export const DEFAULT_SPEAK_MODEL = "flux-kit-en";
-
-/** Ordered fallbacks if the primary managed LLM is unavailable on the project. */
-export const THINK_FALLBACKS = [{ type: "open_ai", model: "gpt-4.1-mini" }] as const;
 
 function thinkProvider(type: string, model: string) {
   if (type === "google") {
@@ -42,8 +39,6 @@ export function buildAgentSessionConfig(options: BuildConfigOptions): AgentSessi
     auth,
     url: options.url,
     tags: ["mafia-court", "take-home"],
-    keepAliveInterval: 4_000,
-    reconnect: { enabled: true, maxAttempts: 3, baseDelay: 1_000, maxDelay: 8_000 },
     audio: {
       input: { encoding: "linear16", sampleRate: 16_000 },
       output: { encoding: "linear16", sampleRate: 24_000 },
@@ -58,20 +53,11 @@ export function buildAgentSessionConfig(options: BuildConfigOptions): AgentSessi
           keyterms: ["Mafia", "Doctor", "Detective", "Godfather", "self-save", "runoff"],
         },
       },
-      think: [
-        {
-          provider: thinkProvider(thinkProviderType, thinkModel),
-          prompt: buildPrompt(options.state),
-          functions: AGENT_FUNCTIONS,
-        },
-        ...THINK_FALLBACKS.filter(
-          (fallback) => !(fallback.type === thinkProviderType && fallback.model === thinkModel),
-        ).map((fallback) => ({
-          provider: thinkProvider(fallback.type, fallback.model),
-          prompt: buildPrompt(options.state),
-          functions: AGENT_FUNCTIONS,
-        })),
-      ],
+      think: {
+        provider: thinkProvider(thinkProviderType, thinkModel),
+        prompt: buildPrompt(options.state),
+        functions: AGENT_FUNCTIONS,
+      },
       speak: {
         provider: {
           type: "deepgram",
@@ -81,7 +67,7 @@ export function buildAgentSessionConfig(options: BuildConfigOptions): AgentSessi
         },
       },
     },
-  } as AgentSessionConfig;
+  } as unknown as AgentSessionConfig;
 }
 
 export function readFrontendEnv() {

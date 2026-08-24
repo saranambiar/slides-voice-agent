@@ -41,8 +41,6 @@ export type ProductState = {
   processedCallIds: string[];
   turnGeneration: number;
   lastChangedRules: RuleId[];
-  lastNavigationSource: "voice" | "manual" | "tool" | null;
-  downloadNotice: "idle" | "ready" | "blocked";
 };
 
 export type VoiceUiStatus =
@@ -71,9 +69,7 @@ export type ToolResult = {
 };
 
 export type ProductAction =
-  | { type: "SHOW_SLIDE"; slideId: SlideId; source: ProductState["lastNavigationSource"] }
+  | { type: "SHOW_SLIDE"; slideId: SlideId }
   | { type: "APPLY_RULES"; rules: HouseRules; changedRules: RuleId[] }
-  | { type: "SET_DOWNLOAD_NOTICE"; notice: ProductState["downloadNotice"] }
-  | { type: "MARK_CALL"; callId: string }
   | { type: "INTERRUPT_TURN" }
-  | { type: "RESET_SESSION" };
+  | { type: "REPLACE_STATE"; state: ProductState };

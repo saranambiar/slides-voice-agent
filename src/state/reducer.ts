@@ -9,8 +9,6 @@ export function createInitialState(slideId: SlideId = "overview"): ProductState 
     processedCallIds: [],
     turnGeneration: 0,
     lastChangedRules: [],
-    lastNavigationSource: null,
-    downloadNotice: "idle",
   };
 }
 
@@ -18,12 +16,11 @@ export function productReducer(state: ProductState, action: ProductAction): Prod
   switch (action.type) {
     case "SHOW_SLIDE":
       if (state.currentSlideId === action.slideId) {
-        return { ...state, lastNavigationSource: action.source };
+        return state;
       }
       return {
         ...state,
         currentSlideId: action.slideId,
-        lastNavigationSource: action.source,
         lastChangedRules: action.slideId === "agreement" ? state.lastChangedRules : [],
       };
     case "APPLY_RULES":
@@ -33,23 +30,11 @@ export function productReducer(state: ProductState, action: ProductAction): Prod
         rulesRevision: state.rulesRevision + 1,
         currentSlideId: "agreement",
         lastChangedRules: action.changedRules,
-        lastNavigationSource: "tool",
-        downloadNotice: "idle",
-      };
-    case "SET_DOWNLOAD_NOTICE":
-      return { ...state, downloadNotice: action.notice, currentSlideId: "agreement" };
-    case "MARK_CALL":
-      if (state.processedCallIds.includes(action.callId)) {
-        return state;
-      }
-      return {
-        ...state,
-        processedCallIds: [...state.processedCallIds.slice(-49), action.callId],
       };
     case "INTERRUPT_TURN":
       return { ...state, turnGeneration: state.turnGeneration + 1 };
-    case "RESET_SESSION":
-      return createInitialState(state.currentSlideId);
+    case "REPLACE_STATE":
+      return action.state;
     default:
       return state;
   }

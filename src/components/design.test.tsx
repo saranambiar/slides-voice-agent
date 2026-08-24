@@ -12,23 +12,12 @@ describe("DESIGN.md contracts", () => {
       <PresentationShell
         state={createInitialState()}
         status="idle"
-        error={null}
+        notice={null}
         caption="Okay, the Doctor usually cannot save themselves."
-        userCaption="Can the Doctor save themselves?"
-        diagnosticsOpen
-        medianLatency={0.64}
-        latestLatency={0.64}
-        interruptMs={90}
-        toolMs={40}
-        lastTool={{ name: "show_slide", ok: true }}
         agreementRef={createRef<HTMLDivElement>()}
         onStart={noop}
         onStop={noop}
-        onNavigate={noop}
         onDownload={noop}
-        onToggleDiagnostics={noop}
-        onDownloadTrace={noop}
-        onClearTrace={noop}
       />,
     );
 

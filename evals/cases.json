@@ -25,6 +25,13 @@
       "mustNotMutate": true
     },
     {
+      "id": "nav-take-from-top",
+      "utterance": "Take it from the top.",
+      "expectedTool": "show_slide",
+      "expectedArguments": { "slideId": "overview" },
+      "mustNotMutate": true
+    },
+    {
       "id": "nav-day",
       "utterance": "How does the daytime vote work?",
       "expectedTool": "show_slide",

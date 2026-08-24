@@ -1,114 +1,64 @@
-import { AgentProvider } from "@deepgram/react";
-import { useCallback, useMemo, useReducer, useRef, useState } from "react";
-import { buildAgentSessionConfig, readFrontendEnv } from "./agent/config";
+import { useCallback, useReducer, useRef, useState } from "react";
 import { PresentationShell } from "./components/PresentationShell";
-import { SessionTrace } from "./observability/sessionTrace";
 import { downloadAgreementPdf } from "./pdf/downloadAgreement";
 import { createInitialState, productReducer } from "./state/reducer";
-import type { SlideId, VoiceUiStatus } from "./state/types";
-import { fetchDeepgramToken } from "./voice/token";
-import { useVoiceRuntime } from "./voice/useVoiceRuntime";
+import { executeTool, functionPayload } from "./state/tools";
+import { useVoiceBridge } from "./voice/useVoiceBridge";
 
-function CourtApp() {
+export default function App() {
   const [state, dispatch] = useReducer(productReducer, undefined, () => createInitialState());
-  const [status, setStatus] = useState<VoiceUiStatus>("idle");
-  const [error, setError] = useState<string | null>(null);
-  const [userCaption, setUserCaption] = useState("");
   const [caption, setCaption] = useState("");
-  const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
-  const [traceVersion, setTraceVersion] = useState(0);
+  const [notice, setNotice] = useState<string | null>(null);
   const agreementRef = useRef<HTMLDivElement>(null);
-  const traceRef = useRef(new SessionTrace());
-  const trace = traceRef.current;
+  const stateRef = useRef(state);
+  stateRef.current = state;
 
   const download = useCallback(async () => {
     const result = await downloadAgreementPdf(agreementRef.current);
-    setTraceVersion((value) => value + 1);
+    setNotice(
+      result.ok
+        ? "Agreement PDF downloaded."
+        : "The agreement is ready — use the Download PDF button.",
+    );
     return result;
   }, []);
 
-  const { start, stop } = useVoiceRuntime({
-    state,
-    dispatch,
-    trace,
-    download,
-    onStatus: (next, nextError) => {
-      setStatus(next);
-      setError(nextError);
+  const handleToolCall = useCallback(
+    async (call: { id?: string; name: string; arguments?: string }) => {
+      const stateAtCall = stateRef.current;
+      const execution = await executeTool(call.name, functionPayload(call), {
+        state: stateAtCall,
+        generation: stateAtCall.turnGeneration,
+        callId: call.id,
+        download,
+      });
+      if (!execution.ignore) {
+        dispatch({ type: "REPLACE_STATE", state: execution.nextState });
+        if (call.name === "download_agreement_pdf") setNotice(execution.result.message);
+      }
+      return JSON.stringify(execution.result);
     },
-    onCaptions: (user, agent) => {
-      setUserCaption(user);
-      setCaption(agent);
-    },
+    [download],
+  );
+  const { status, start, stop } = useVoiceBridge({
+    onToolCall: handleToolCall,
+    onInterruption: () => dispatch({ type: "INTERRUPT_TURN" }),
+    onCaption: setCaption,
   });
-
-  const bump = () => setTraceVersion((value) => value + 1);
 
   return (
     <PresentationShell
       state={state}
       status={status}
-      error={error}
+      notice={notice}
       caption={caption}
-      userCaption={userCaption}
-      diagnosticsOpen={diagnosticsOpen}
-      medianLatency={traceVersion >= 0 ? trace.medianLatency() : null}
-      latestLatency={trace.latestLatency()}
-      interruptMs={trace.lastInterruptMs}
-      toolMs={trace.lastToolVisibleMs}
-      lastTool={trace.lastTool}
       agreementRef={agreementRef}
       onStart={() => {
-        setError(null);
-        void start().catch((err: unknown) => {
-          setError(err instanceof Error ? err.message : "Could not start the voice session.");
-          setStatus("error");
-        });
+        setNotice(null);
+        void start();
       }}
       onStop={stop}
-      onNavigate={(slideId: SlideId) => dispatch({ type: "SHOW_SLIDE", slideId, source: "manual" })}
-      onDownload={() => {
-        void download().then((result) => {
-          dispatch({ type: "SET_DOWNLOAD_NOTICE", notice: result.ok ? "ready" : "blocked" });
-        });
-      }}
-      onToggleDiagnostics={() => setDiagnosticsOpen((open) => !open)}
-      onDownloadTrace={() => {
-        trace.download();
-        bump();
-      }}
-      onClearTrace={() => {
-        trace.clear();
-        bump();
-      }}
+      onDownload={() => { void download(); }}
     />
-  );
-}
-
-export default function App() {
-  const initial = useMemo(() => createInitialState(), []);
-  const env = readFrontendEnv();
-  const config = useMemo(
-    () =>
-      buildAgentSessionConfig({
-        tokenFactory: fetchDeepgramToken,
-        state: initial,
-        url: env.agentUrl,
-        listenModel: env.listenModel,
-        thinkProvider: env.thinkProvider,
-        thinkModel: env.thinkModel,
-        speakModel: env.speakModel,
-      }),
-    [env.agentUrl, env.listenModel, env.speakModel, env.thinkModel, env.thinkProvider, initial],
-  );
-
-  return (
-    <AgentProvider
-      config={config}
-      playerSampleRate={24_000}
-      microphoneOptions={{ sampleRate: 16_000, echoCancellation: true, noiseSuppression: true }}
-    >
-      <CourtApp />
-    </AgentProvider>
   );
 }

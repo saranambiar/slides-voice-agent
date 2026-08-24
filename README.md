@@ -11,9 +11,8 @@ This is a Synthio Labs take-home prototype. It is a lightweight demo, not a prod
 ```mermaid
 flowchart LR
     User[User] -->|"microphone audio"| ReactApp[ReactApp]
-    ReactApp -->|"short-lived token request"| FastAPI[FastAPI]
-    FastAPI -->|"grant with permanent key"| DeepgramAuth[DeepgramAuth]
-    ReactApp <-->|"audio and realtime events"| DeepgramAgent[DeepgramVoiceAgent]
+    ReactApp <-->|"PCM audio, captions, tools"| FastAPI[FastAPI]
+    FastAPI <-->|"Voice Agent WebSocket"| DeepgramAgent[DeepgramVoiceAgent]
     DeepgramAgent --> FluxSTT[FluxSTT]
     FluxSTT --> ManagedLLM[ManagedLLM]
     ManagedLLM --> FluxTTS[FluxTTS]
@@ -21,11 +20,9 @@ flowchart LR
     ToolHandlers --> SlideState[AuthoritativeReactState]
     SlideState --> Slides[SixSlides]
     SlideState --> PDF[AgreementPDF]
-    ReactApp -->|"batched non-audio events"| FastAPI
-    FastAPI --> Logs[StructuredStdoutLogs]
 ```
 
-The browser talks to Deepgram directly. FastAPI never proxies audio. It mints short-lived tokens, accepts non-audio telemetry, serves health, and serves the built frontend.
+The browser captures microphone PCM and sends it to one FastAPI WebSocket. FastAPI bridges that WebSocket to Deepgram, keeps the permanent key server-side, logs provider errors, and serves the built frontend. The normal UI intentionally shows product feedback only—not provider errors, traces, or metrics.
 
 ## Run locally
 
@@ -84,7 +81,7 @@ npm run eval:agent    # live Deepgram text-injection evals
 npm run verify        # lint, typecheck, tests, build, live evals
 ```
 
-If `DEEPGRAM_API_KEY` is missing, live evals are reported as `SKIPPED` rather than a fake pass.
+If `DEEPGRAM_API_KEY` is missing, live evals are reported as `SKIPPED` rather than a fake pass. Text-injection evals validate agent behavior; use a browser for the short real-microphone check.
 
 ## Loom path
 

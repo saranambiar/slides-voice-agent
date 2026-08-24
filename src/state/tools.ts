@@ -4,7 +4,6 @@ import type {
   ProductState,
   RuleChange,
   RuleId,
-  SlideId,
   ToolName,
   ToolResult,
 } from "./types";
@@ -83,7 +82,6 @@ export function showSlide(state: ProductState, slideId: string): { nextState: Pr
   const nextState: ProductState = {
     ...state,
     currentSlideId: slideId,
-    lastNavigationSource: "voice",
     lastChangedRules: slideId === "agreement" ? state.lastChangedRules : [],
   };
 
@@ -182,8 +180,6 @@ export function updateHouseRules(state: ProductState, changes: unknown): { nextS
     rulesRevision: state.rulesRevision + 1,
     currentSlideId: "agreement",
     lastChangedRules: changedRules,
-    lastNavigationSource: "tool",
-    downloadNotice: "idle",
   };
 
   const spoken = changedRules.map((ruleId) => spokenRule(ruleId, nextRules[ruleId])).join("; ");
@@ -247,8 +243,6 @@ export async function executeTool(
     const nextState: ProductState = {
       ...withCall(context.state, context.callId),
       currentSlideId: "agreement",
-      downloadNotice: download.code === "DOWNLOADED" ? "ready" : "blocked",
-      lastNavigationSource: "tool",
     };
     return {
       nextState,
@@ -275,17 +269,4 @@ export async function executeTool(
       message: "That action is not available.",
     }),
   };
-}
-
-export function neighboringSlide(current: SlideId, direction: -1 | 1): SlideId {
-  const order: SlideId[] = [
-    "overview",
-    "roles",
-    "night_phase",
-    "day_phase",
-    "rule_disputes",
-    "agreement",
-  ];
-  const index = order.indexOf(current);
-  return order[Math.min(order.length - 1, Math.max(0, index + direction))];
 }
