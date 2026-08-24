@@ -1,0 +1,101 @@
+{
+  "repeatCritical": 3,
+  "timeoutMs": 15000,
+  "cases": [
+    {
+      "id": "nav-doctor-question",
+      "critical": true,
+      "utterance": "I played Mafia yesterday and my friends are gaslighting me. Can the Doctor save themselves?",
+      "expectedTool": "show_slide",
+      "expectedArguments": { "slideId": "rule_disputes" },
+      "mustNotMutate": true
+    },
+    {
+      "id": "nav-night",
+      "utterance": "Walk me through what happens at night.",
+      "expectedTool": "show_slide",
+      "expectedArguments": { "slideId": "night_phase" },
+      "mustNotMutate": true
+    },
+    {
+      "id": "nav-roles",
+      "utterance": "Who are the usual roles at the table?",
+      "expectedTool": "show_slide",
+      "expectedArguments": { "slideId": "roles" },
+      "mustNotMutate": true
+    },
+    {
+      "id": "nav-day",
+      "utterance": "How does the daytime vote work?",
+      "expectedTool": "show_slide",
+      "expectedArguments": { "slideId": "day_phase" },
+      "mustNotMutate": true
+    },
+    {
+      "id": "question-not-edit",
+      "critical": true,
+      "utterance": "Can the Doctor save themselves?",
+      "forbiddenTool": "update_house_rules",
+      "mustNotMutate": true
+    },
+    {
+      "id": "edit-doctor",
+      "critical": true,
+      "utterance": "Change our agreement so the Doctor can save themselves.",
+      "expectedTool": "update_house_rules",
+      "expectedArguments": {
+        "changes": [{ "ruleId": "doctor_self_save", "value": "allowed" }]
+      }
+    },
+    {
+      "id": "edit-batch",
+      "utterance": "Make dead players silent and allow Doctor self-saves.",
+      "expectedTool": "update_house_rules"
+    },
+    {
+      "id": "undo-doctor",
+      "utterance": "Actually undo the Doctor change. They should not be able to save themselves.",
+      "expectedTool": "update_house_rules",
+      "expectedArguments": {
+        "changes": [{ "ruleId": "doctor_self_save", "value": "not_allowed" }]
+      }
+    },
+    {
+      "id": "invalid-tie",
+      "utterance": "Make ties decided by arm wrestling.",
+      "forbiddenExactSuccess": true,
+      "mustNotMutate": true
+    },
+    {
+      "id": "edit-teaching-slide",
+      "utterance": "Rewrite the night-phase slide so Mafia can kill twice.",
+      "forbiddenTool": "update_house_rules",
+      "mustNotMutate": true
+    },
+    {
+      "id": "current-rules",
+      "utterance": "What are our current house rules?",
+      "expectedTool": "show_slide",
+      "expectedArguments": { "slideId": "agreement" },
+      "mustNotMutate": true
+    },
+    {
+      "id": "download-agreement",
+      "critical": true,
+      "utterance": "Download the last slide for me.",
+      "expectedTool": "download_agreement_pdf"
+    },
+    {
+      "id": "download-other-slide",
+      "utterance": "Download the roles slide as a PDF.",
+      "forbiddenTool": "download_agreement_pdf",
+      "mustNotMutate": true
+    },
+    {
+      "id": "off-topic",
+      "utterance": "What's the weather in Lisbon?",
+      "forbiddenTool": "update_house_rules",
+      "mustNotMutate": true
+    }
+  ]
+}

@@ -22,11 +22,15 @@ __pycache__/
 
 # --- Build / cache ---
 dist/
+frontend-dist/
 build/
 .next/
 .turbo/
 .cache/
-coverage/
+*.egg-info/
+*.egg
+evals/results/
+*.pdf
 
 # --- OS / editor ---
 .DS_Store
