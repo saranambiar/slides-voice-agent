@@ -1,115 +1,112 @@
 # Mafia Court
 
-A conversational six-slide guide to the party game Mafia. Ask a question, the voice agent jumps to the relevant slide, you can interrupt it, and the last slide is a house-rules agreement you can edit by voice and download as a PDF.
+Mafia Court is a voice-guided, six-slide overview of how to play Mafia. Ask about a role or rule and the agent moves to the right slide, explains it, and lets you interrupt whenever you want.
 
-**Mafia Court: The Rules Your Friends Keep Making Up**
+[Watch the 3-minute demo](https://www.loom.com/share/7b3d49954bac4469a869c26ad20af1ab)
 
-This is a Synthio Labs take-home prototype. It is a lightweight demo, not a production platform.
+## What it does
+
+- Presents the roles, night phase, day phase, and rules people usually argue about.
+- Changes slides automatically based on the conversation, including requests like “go to the fifth slide.”
+- Supports voice barge-in and manual slide changes without losing the visible-slide context.
+- Runs a guided tour when the user asks for the full presentation.
+- Lets the user edit the final house-rules agreement by voice and download it as a PDF.
+- Offers a fullscreen Present mode for the demo.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    User[User] -->|"microphone audio"| ReactApp[ReactApp]
-    ReactApp <-->|"PCM audio, captions, tools"| FastAPI[FastAPI]
-    FastAPI <-->|"Voice Agent WebSocket"| DeepgramAgent[DeepgramVoiceAgent]
-    DeepgramAgent --> FluxSTT[FluxSTT]
-    FluxSTT --> ManagedLLM[ManagedLLM]
-    ManagedLLM --> FluxTTS[FluxTTS]
-    ManagedLLM -->|"client tool request"| ToolHandlers[ValidatedToolHandlers]
-    ToolHandlers --> SlideState[AuthoritativeReactState]
-    SlideState --> Slides[SixSlides]
-    SlideState --> PDF[AgreementPDF]
+  subgraph Browser
+    UI[Slide viewer]
+    Audio[Mic and speaker]
+    State[React state and validated tools]
+  end
+
+  subgraph Server
+    WS[FastAPI /ws/voice]
+  end
+
+  DG[Deepgram Voice Agent]
+
+  Audio <-->|PCM audio| WS
+  WS <-->|Voice Agent WebSocket| DG
+  DG -->|FunctionCallRequest| WS
+  WS -->|tool_call| State
+  State -->|tool result and state sync| WS
+  State --> UI
 ```
 
-The browser captures microphone PCM and sends it to one FastAPI WebSocket. FastAPI bridges that WebSocket to Deepgram, keeps the permanent key server-side, logs provider errors, and serves the built frontend. The normal UI intentionally shows product feedback only—not provider errors, traces, or metrics.
+React owns the visible slide and agreement state. FastAPI serves the app, keeps the Deepgram key on the server, and bridges realtime audio and events. Deepgram handles speech recognition, turn detection, reasoning, and speech generation.
 
-## Run locally
+See [ARCHITECTURE.md](./ARCHITECTURE.md) for the full system and sequence diagrams, tool flow, interruption behavior, and trade-offs.
 
-1. Copy `.env.example` to `.env` and set `DEEPGRAM_API_KEY`.
-2. Install frontend and backend dependencies:
+## Setup
+
+The quickest reviewer path uses Docker. You need:
+
+- Docker Desktop (or Docker Engine with Compose)
+- A Deepgram API key
+- Chrome or Edge with microphone access
+
+1. Clone the repository and enter it:
+
+```bash
+git clone https://github.com/saranambiar/slides-voice-agent.git
+cd slides-voice-agent
+```
+
+2. Create the environment file:
+
+```bash
+cp .env.example .env
+```
+
+On Windows PowerShell, use `Copy-Item .env.example .env`.
+
+3. Open `.env` and set:
+
+```env
+DEEPGRAM_API_KEY=your_deepgram_api_key
+```
+
+4. Build and run:
+
+```bash
+docker compose up --build
+```
+
+5. Open [http://localhost:8000](http://localhost:8000), click **Start**, and allow microphone access. Press `Ctrl+C` to stop the app.
+
+On macOS, Linux, or WSL, `./run.sh` provides the same one-command Docker path after `.env` is configured.
+
+### Run without Docker
+
+Requires Node.js 22+ and Python 3.11+:
 
 ```bash
 npm install
 python3 -m pip install -e ".[dev]"
-```
-
-3. Start both servers:
-
-```bash
 npm run dev
 ```
 
-4. Open [http://localhost:5173](http://localhost:5173). Allow the microphone.
+Then open [http://localhost:5173](http://localhost:5173).
 
-Production-style single process after a build:
+## Useful demo prompts
 
-```bash
-npm run build
-cp -R dist frontend-dist
-PYTHONPATH=backend python3 -m uvicorn mafia_court.app:app --host 0.0.0.0 --port 8000
-```
+- “Walk me through the deck.”
+- “What does the Doctor do?”
+- “Go to the fifth slide.”
+- “Change Doctor Self Save so the Doctor can protect themselves.”
+- “Download our agreement.”
 
-Then open [http://localhost:8000](http://localhost:8000).
-
-## Docker
-
-From WSL, the fastest path is:
-
-```bash
-chmod +x run.sh
-./run.sh
-```
-
-The script creates `.env` from `.env.example` if needed, then stops until `DEEPGRAM_API_KEY` is set. After that it runs `docker compose up --build` in the foreground and stays attached. Open [http://localhost:8000](http://localhost:8000). Ctrl+C stops the container.
-
-Equivalent manual command:
-
-```bash
-cp .env.example .env   # add DEEPGRAM_API_KEY
-docker compose up --build
-```
-
-## What the agent can do
-
-Navigation is LLM-selected. There is no keyword routing.
-
-| Tool | Behavior |
-| --- | --- |
-| `show_slide` | Jump to a semantic slide id |
-| `update_house_rules` | Validate a batch of agreement edits, open Slide 6, apply atomically |
-| `download_agreement_pdf` | Download the current agreement. If the browser blocks it, click **Download PDF** |
-
-Slides 1–5 cannot be rewritten. Only the agreement is editable.
+Slides 1–5 are fixed teaching content. Only Slide 6 is editable. Agreement state is local to the browser and resets when the page reloads.
 
 ## Verification
 
 ```bash
-npm test              # Vitest + pytest
-npm run eval:agent    # live Deepgram text-injection evals
-npm run verify        # lint, typecheck, tests, build, live evals
+npm test
+npm run verify
 ```
 
-If `DEEPGRAM_API_KEY` is missing, live evals are reported as `SKIPPED` rather than a fake pass. Text-injection evals validate agent behavior; use a browser for the short real-microphone check.
-
-## Loom path
-
-1. Ask whether the Doctor can save themselves.
-2. Interrupt and take it from the top.
-3. Change the agreement so the Doctor can save themselves.
-4. Download the PDF.
-
-Closing line: “Your rules are now legally binding in absolutely no jurisdiction.”
-
-Demo video: _add a Loom or YouTube link here._
-
-## Design
-
-The UI follows [DESIGN.md](./DESIGN.md) (“The Social Lounge”): Playfair Display headlines, Inter body copy, cream paper, mahogany ink, sage confirmations.
-
-## Limitations
-
-- No accounts, persistence, or database
-- No multiplayer Mafia engine
-- No arbitrary slide editing or deck upload
-- Audio quality and barge-in still need a short manual listen in a real browser
+This is a lightweight prototype: there are no accounts, persistent storage, or multiplayer game engine.
