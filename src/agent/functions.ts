@@ -44,4 +44,30 @@ export const AGENT_FUNCTIONS = [
       properties: {},
     },
   },
+  {
+    name: "control_guided_tour",
+    description:
+      "Call this immediately when the user wants the whole deck presented. Use restart to begin from the first slide. Do not speak; the app narrates and advances.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        action: { type: "string", enum: ["start", "resume", "restart", "stop"] },
+      },
+      required: ["action"],
+    },
+  },
+  {
+    name: "request_fullscreen",
+    description:
+      "Ask the user to click Present at the top right for fullscreen, or exit fullscreen. Do not mention a separate confirmation control.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        mode: { type: "string", enum: ["enter", "exit"] },
+      },
+      required: ["mode"],
+    },
+  },
 ];

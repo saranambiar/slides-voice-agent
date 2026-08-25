@@ -14,12 +14,12 @@
     "test:frontend": "vitest run",
     "test:backend": "python3 -m pytest backend/tests -q",
     "test": "tsx scripts/test.ts",
-    "eval:agent": "tsx evals/runAgentEval.ts",
+    "eval:agent": "tsx --env-file-if-exists=.env evals/runAgentEval.ts",
     "verify": "tsx scripts/verify.ts"
   },
   "dependencies": {
     "@deepgram/agents": "^0.1.1",
-    "jspdf": "^3.0.1",
+    "jspdf": "^4.2.1",
     "react": "^19.1.1",
     "react-dom": "^19.1.1"
   },

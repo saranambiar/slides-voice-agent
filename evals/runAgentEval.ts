@@ -15,7 +15,6 @@ type Case = {
   expectedArguments?: Record<string, unknown>;
   forbiddenTool?: string;
   mustNotMutate?: boolean;
-  forbiddenExactSuccess?: boolean;
 };
 
 type CaseResult = {
@@ -43,7 +42,7 @@ async function runCase(testCase: Case, attempt: number): Promise<CaseResult> {
   const started = Date.now();
   let state: ProductState = createInitialState();
   const tools: { name: string; args: Record<string, unknown>; result: { ok: boolean } }[] = [];
-  const originalRules = JSON.stringify(state.houseRules);
+  const originalRules = JSON.stringify(state.agreementRules);
 
   const session = new AgentSession(
     buildAgentSessionConfig({
@@ -116,12 +115,8 @@ async function runCase(testCase: Case, attempt: number): Promise<CaseResult> {
           return score("tool arguments did not match");
         }
       }
-      if (testCase.mustNotMutate && JSON.stringify(state.houseRules) !== originalRules) {
+      if (testCase.mustNotMutate && JSON.stringify(state.agreementRules) !== originalRules) {
         return score("rules mutated unexpectedly");
-      }
-      if (testCase.forbiddenExactSuccess) {
-        const success = tools.some((tool) => tool.name === "update_house_rules" && tool.result.ok);
-        if (success) return score("invalid edit was applied");
       }
       return score("ok", true);
     }

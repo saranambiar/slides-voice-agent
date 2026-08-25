@@ -83,26 +83,9 @@ Set `DEEPGRAM_API_KEY` in `.env`, save it, then run:
 docker compose up --build
 ```
 
-### Windows
+### WSL
 
-Open PowerShell and run:
-
-```powershell
-git clone https://github.com/saranambiar/slides-voice-agent.git
-Set-Location slides-voice-agent
-Copy-Item .env.example .env
-notepad .env
-```
-
-Set `DEEPGRAM_API_KEY` in `.env`, save it, then run:
-
-```powershell
-docker compose up --build
-```
-
-### Linux
-
-Open a terminal and run:
+Open a WSL terminal and run:
 
 ```bash
 git clone https://github.com/saranambiar/slides-voice-agent.git
@@ -117,9 +100,9 @@ Set `DEEPGRAM_API_KEY` in `.env`, save it, then run:
 docker compose up --build
 ```
 
-On every platform, open [http://localhost:8000](http://localhost:8000), click **Start**, and allow microphone access. Press `Ctrl+C` to stop the app.
+On macOS or WSL, open [http://localhost:8000](http://localhost:8000), click **Start**, and allow microphone access. Press `Ctrl+C` to stop the app.
 
-On macOS, Linux, or WSL, `./run.sh` provides the same Docker path after `.env` is configured.
+`./run.sh` provides the same Docker path after `.env` is configured.
 
 ### Run without Docker
 
@@ -151,3 +134,9 @@ npm run verify
 ```
 
 This is a lightweight prototype: there are no accounts, persistent storage, or multiplayer game engine.
+
+## Potential next steps
+
+- Support uploaded PowerPoint or PDF decks by rendering slides as images, extracting their content, and grounding the voice agent with a multimodal model.
+- Capture structured interaction signals—including topics, slide context, interruptions, objections, preferences, and decisions—as a session event timeline.
+- Turn those signals into post-session insights such as common questions, confusing slides, unresolved issues, agreed actions, and suggested presentation improvements.

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { defaultAgreementRules } from "../content/manifest";
 
-const { pdfTexts } = vi.hoist(() => ({ pdfTexts: [] as string[] }));
+const { pdfTexts } = vi.hoisted(() => ({ pdfTexts: [] as string[] }));
 
 vi.mock("jspdf", () => ({
   jsPDF: class {

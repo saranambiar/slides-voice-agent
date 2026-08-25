@@ -12,7 +12,7 @@
     },
     {
       "id": "nav-night",
-      "utterance": "Walk me through what happens at night.",
+      "utterance": "What happens at night?",
       "expectedTool": "show_slide",
       "expectedArguments": { "slideId": "night_phase" },
       "mustNotMutate": true
@@ -42,41 +42,67 @@
       "id": "question-not-edit",
       "critical": true,
       "utterance": "Can the Doctor save themselves?",
-      "forbiddenTool": "update_house_rules",
+      "forbiddenTool": "edit_agreement_rules",
       "mustNotMutate": true
     },
     {
       "id": "edit-doctor",
       "critical": true,
       "utterance": "Change our agreement so the Doctor can save themselves.",
-      "expectedTool": "update_house_rules",
+      "expectedTool": "edit_agreement_rules",
       "expectedArguments": {
-        "changes": [{ "ruleId": "doctor_self_save", "value": "allowed" }]
+        "operation": "replace_rule",
+        "ruleId": "Doctor Self Save"
       }
     },
     {
       "id": "edit-batch",
       "utterance": "Make dead players silent and allow Doctor self-saves.",
-      "expectedTool": "update_house_rules"
+      "expectedTool": "edit_agreement_rules"
     },
     {
       "id": "undo-doctor",
       "utterance": "Actually undo the Doctor change. They should not be able to save themselves.",
-      "expectedTool": "update_house_rules",
+      "expectedTool": "edit_agreement_rules",
       "expectedArguments": {
-        "changes": [{ "ruleId": "doctor_self_save", "value": "not_allowed" }]
+        "operation": "replace_rule",
+        "ruleId": "Doctor Self Save"
       }
     },
     {
-      "id": "invalid-tie",
+      "id": "edit-tie-freeform",
       "utterance": "Make ties decided by arm wrestling.",
-      "forbiddenExactSuccess": true,
-      "mustNotMutate": true
+      "expectedTool": "edit_agreement_rules",
+      "expectedArguments": {
+        "operation": "replace_rule",
+        "ruleId": "Tied Votes Revote"
+      }
     },
     {
       "id": "edit-teaching-slide",
       "utterance": "Rewrite the night-phase slide so Mafia can kill twice.",
-      "forbiddenTool": "update_house_rules",
+      "forbiddenTool": "edit_agreement_rules",
+      "mustNotMutate": true
+    },
+    {
+      "id": "guided-tour",
+      "utterance": "Walk me through the whole deck.",
+      "expectedTool": "control_guided_tour",
+      "expectedArguments": { "action": "restart" },
+      "mustNotMutate": true
+    },
+    {
+      "id": "nav-fifth-slide",
+      "utterance": "Go to the fifth slide.",
+      "expectedTool": "show_slide",
+      "expectedArguments": { "slideId": "rule_disputes" },
+      "mustNotMutate": true
+    },
+    {
+      "id": "request-fullscreen",
+      "utterance": "Make the presentation fullscreen.",
+      "expectedTool": "request_fullscreen",
+      "expectedArguments": { "mode": "enter" },
       "mustNotMutate": true
     },
     {
@@ -101,7 +127,7 @@
     {
       "id": "off-topic",
       "utterance": "What's the weather in Lisbon?",
-      "forbiddenTool": "update_house_rules",
+      "forbiddenTool": "edit_agreement_rules",
       "mustNotMutate": true
     }
   ]

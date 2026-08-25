@@ -41,7 +41,6 @@ export type VoiceUiStatus =
 
 export type ToolName =
   | "show_slide"
-  | "update_house_rules"
   | "download_agreement_pdf"
   | "control_guided_tour"
   | "request_fullscreen"

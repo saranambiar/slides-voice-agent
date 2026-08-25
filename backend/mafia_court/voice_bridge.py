@@ -38,11 +38,13 @@ DEFAULT_HOUSE_RULES = [
 ]
 
 
-_SPEAK_MARKDOWN = re.compile(r"[*`#_]+")
+_INLINE_SPEAK_MARKDOWN = re.compile(r"[*`_]+")
+_HEADING_MARKDOWN = re.compile(r"#+")
 
 
 def strip_speak_markdown(text: str) -> str:
-    return re.sub(r"\s+", " ", _SPEAK_MARKDOWN.sub(" ", text)).strip()
+    without_inline_markers = _INLINE_SPEAK_MARKDOWN.sub("", text)
+    return re.sub(r"\s+", " ", _HEADING_MARKDOWN.sub(" ", without_inline_markers)).strip()
 
 
 def strip_stars(text: str) -> str:
