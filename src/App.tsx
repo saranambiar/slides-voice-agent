@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { Landing } from "./components/Landing";
 import { PresentationShell } from "./components/PresentationShell";
 import { briefingForSlide, narrationForSlide } from "./content/presenterDeck";
 import { downloadAgreementPdf } from "./pdf/downloadAgreement";
@@ -10,6 +11,7 @@ import { useVoiceBridge } from "./voice/useVoiceBridge";
 export default function App() {
   const [state, dispatch] = useReducer(productReducer, undefined, () => createInitialState());
   const [error, setError] = useState<string | null>(null);
+  const [showDeck, setShowDeck] = useState(false);
   const stateRef = useRef(state);
   const narratedIndexRef = useRef(-1);
   stateRef.current = state;
@@ -94,6 +96,10 @@ export default function App() {
     narratedIndexRef.current = state.tourIndex;
     send({ type: "inject_narration", message: narrationForSlide(state.currentSlideId) });
   }, [send, state.currentSlideId, state.tourIndex, state.tourPhase]);
+
+  if (!showDeck) {
+    return <Landing onStart={() => setShowDeck(true)} />;
+  }
 
   return (
     <PresentationShell

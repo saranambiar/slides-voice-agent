@@ -1073,3 +1073,202 @@ a:focus-visible,
     overflow: auto;
   }
 }
+
+.landing {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  overflow: hidden;
+  color: var(--color-inverse-on-surface);
+}
+
+.landing-smoke,
+.landing-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.landing-vignette {
+  z-index: 1;
+  background: linear-gradient(to bottom, transparent, rgb(0 0 0 / 0.3));
+}
+
+.landing-smoke {
+  z-index: 0;
+  overflow: hidden;
+}
+
+.landing-smoke-particle {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(255 255 255 / 0.1) 0%, rgb(255 255 255 / 0) 70%);
+  animation: landing-drift 20s linear infinite;
+}
+
+.landing-header {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  min-height: var(--top-nav-h);
+  padding: 20px 20px 0;
+}
+
+.landing-wordmark {
+  margin: 0;
+  font-family: var(--font-headline);
+  font-size: var(--text-headline-lg);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: color-mix(in srgb, var(--color-inverse-on-surface) 86%, #d0c4bc);
+}
+
+.landing-main {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: 24px 20px 48px;
+}
+
+.landing-copy {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  max-width: 46rem;
+  text-align: center;
+}
+
+.landing-kicker {
+  margin: 0;
+  font-size: var(--text-label-md);
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--color-inverse-on-surface) 72%, transparent);
+}
+
+.landing-headline {
+  margin: 0;
+  font-size: clamp(32px, 5vw, var(--text-headline-xl));
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: var(--color-inverse-on-surface);
+}
+
+.landing-sub,
+.landing-body {
+  margin: 0;
+  max-width: 36rem;
+  font-size: var(--text-body-md);
+  line-height: 1.6;
+  color: color-mix(in srgb, var(--color-inverse-on-surface) 78%, #d0c4bc);
+}
+
+.landing-body {
+  color: var(--color-inverse-on-surface);
+}
+
+.landing-rule {
+  width: min(28rem, 100%);
+  height: 1px;
+  margin: 8px 0;
+  background: color-mix(in srgb, var(--color-outline-variant) 40%, transparent);
+}
+
+.landing-aside {
+  margin: 0;
+  max-width: 24rem;
+  font-size: var(--text-label-sm);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  font-style: italic;
+  color: color-mix(in srgb, var(--color-inverse-on-surface) 72%, #d0c4bc);
+}
+
+.landing-start {
+  margin-top: 16px;
+  appearance: none;
+  border: 0;
+  cursor: pointer;
+  border-radius: 12px;
+  padding: 16px 48px;
+  font-family: var(--font-body);
+  font-size: var(--text-label-sm);
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  background: var(--color-inverse-on-surface);
+  color: var(--color-primary);
+  transition: background 200ms ease, transform 120ms ease;
+}
+
+.landing-start:hover {
+  background: #fff;
+}
+
+.landing-start:active {
+  transform: translateY(1px);
+}
+
+.landing-figure {
+  display: none;
+  position: absolute;
+  top: 50%;
+  width: min(22vw, 20rem);
+  max-height: 70vh;
+  object-fit: contain;
+  pointer-events: none;
+  opacity: 0.32;
+  filter: grayscale(1) contrast(1.25);
+  transform: translateY(-50%);
+}
+
+.landing-figure-left {
+  left: 0;
+  animation: landing-float 8s ease-in-out infinite;
+}
+
+.landing-figure-right {
+  right: 0;
+  animation: landing-float 9s ease-in-out infinite 2s;
+}
+
+@media (min-width: 900px) {
+  .landing-header {
+    padding: 24px 64px 0;
+  }
+
+  .landing-main {
+    padding: 24px 64px 64px;
+  }
+
+  .landing-figure {
+    display: block;
+  }
+}
+
+@keyframes landing-float {
+  0%, 100% { transform: translateY(-50%); }
+  50% { transform: translateY(calc(-50% - 15px)); }
+}
+
+@keyframes landing-drift {
+  0% { transform: translate(0, 0) scale(1); opacity: 0; }
+  20% { opacity: 0.28; }
+  80% { opacity: 0.1; }
+  100% { transform: translate(100px, -200px) scale(2); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-figure,
+  .landing-smoke-particle {
+    animation: none;
+  }
+}
