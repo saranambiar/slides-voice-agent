@@ -6,6 +6,7 @@ import { downloadAgreementPdf } from "./pdf/downloadAgreement";
 import { createInitialState, productReducer } from "./state/reducer";
 import { executeTool, functionPayload } from "./state/tools";
 import type { SlideId } from "./state/types";
+import { stripSpeakMarkdown } from "./text/speakable";
 import { useVoiceBridge } from "./voice/useVoiceBridge";
 
 export default function App() {
@@ -14,6 +15,7 @@ export default function App() {
   const [showDeck, setShowDeck] = useState(false);
   const stateRef = useRef(state);
   const narratedIndexRef = useRef(-1);
+  const awaitingTourNarrationRef = useRef(false);
   stateRef.current = state;
 
   const download = useCallback(async () => {
@@ -54,12 +56,15 @@ export default function App() {
   const { status, start, stop, send } = useVoiceBridge({
     onToolCall: handleToolCall,
     onInterruption: () => {
+      awaitingTourNarrationRef.current = false;
       dispatch({ type: "INTERRUPT_TURN" });
       dispatch({ type: "PAUSE_TOUR" });
     },
     onCaption: () => undefined,
     onAgentAudioDone: () => {
       if (stateRef.current.tourPhase === "presenting") {
+        if (!awaitingTourNarrationRef.current) return;
+        awaitingTourNarrationRef.current = false;
         dispatch({ type: "ADVANCE_TOUR" });
       } else if (stateRef.current.tourPhase === "paused") {
         dispatch({ type: "AWAIT_TOUR_RESUME" });
@@ -88,13 +93,15 @@ export default function App() {
   useEffect(() => {
     if (state.tourPhase === "awaiting_start" || state.tourPhase === "complete") {
       narratedIndexRef.current = -1;
+      awaitingTourNarrationRef.current = false;
     }
   }, [state.tourPhase]);
 
   useEffect(() => {
     if (state.tourPhase !== "presenting" || narratedIndexRef.current === state.tourIndex) return;
     narratedIndexRef.current = state.tourIndex;
-    send({ type: "inject_narration", message: narrationForSlide(state.currentSlideId) });
+    awaitingTourNarrationRef.current = true;
+    send({ type: "inject_narration", message: stripSpeakMarkdown(narrationForSlide(state.currentSlideId)) });
   }, [send, state.currentSlideId, state.tourIndex, state.tourPhase]);
 
   if (!showDeck) {

@@ -103,36 +103,15 @@ export function PresentationShell(props: Props) {
     const toIdx = slideIndex(target);
     const dir: 1 | -1 = toIdx >= fromIdx ? 1 : -1;
 
-    if (reduced) {
-      visibleRef.current = target;
-      setOutgoingId(null);
-      setVisibleId(target);
-      return;
-    }
-
-    const hops: SlideId[] = [];
-    for (let index = fromIdx + dir; dir > 0 ? index <= toIdx : index >= toIdx; index += dir) {
-      hops.push(SLIDE_MANIFEST[index].id);
-    }
-
-    let cancelled = false;
-    let current = from;
-    const run = async () => {
-      for (const hop of hops) {
-        if (cancelled) return;
-        setDirection(dir);
-        setOutgoingId(current);
-        setVisibleId(hop);
-        visibleRef.current = hop;
-        current = hop;
-        await new Promise((resolve) => window.setTimeout(resolve, HOP_MS));
-      }
-      if (!cancelled) setOutgoingId(null);
-    };
-    void run();
-    return () => {
-      cancelled = true;
-    };
+    visibleRef.current = target;
+    setDirection(dir);
+    setOutgoingId(reduced ? null : from);
+    setVisibleId(target);
+    if (reduced) return;
+    const timeout = window.setTimeout(() => {
+      if (visibleRef.current === target) setOutgoingId(null);
+    }, HOP_MS);
+    return () => window.clearTimeout(timeout);
   }, [targetId]);
 
   useEffect(() => {

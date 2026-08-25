@@ -36,11 +36,32 @@ export function useVoiceBridge({ onToolCall, onInterruption, onCaption, onAgentA
   const queuedControlsRef = useRef<Record<string, unknown>[]>([]);
   const audioGenerationRef = useRef(0);
   const sessionReadyRef = useRef(false);
+  const holdAudioRef = useRef(false);
+  const toolInFlightRef = useRef(0);
+  const pendingAudioRef = useRef<ArrayBuffer[]>([]);
+  const injectPlaybackRef = useRef<"idle" | "waiting" | "heard">("idle");
+
+  const stopPlayback = useCallback(() => {
+    pendingAudioRef.current = [];
+    sourcesRef.current.forEach((source) => {
+      try {
+        source.stop();
+      } catch {
+        // The source may have already finished.
+      }
+    });
+    sourcesRef.current.clear();
+    playbackRef.current = 0;
+  }, []);
 
   const stop = useCallback(() => {
     audioGenerationRef.current += 1;
     sessionReadyRef.current = false;
     playbackRef.current = 0;
+    holdAudioRef.current = false;
+    toolInFlightRef.current = 0;
+    injectPlaybackRef.current = "idle";
+    pendingAudioRef.current = [];
     socketRef.current?.close();
     socketRef.current = null;
     processorRef.current?.disconnect();
@@ -71,21 +92,38 @@ export function useVoiceBridge({ onToolCall, onInterruption, onCaption, onAgentA
     playbackRef.current = Math.max(playbackRef.current, context.currentTime + 0.03);
     source.start(playbackRef.current);
     playbackRef.current += buffer.duration;
+    if (injectPlaybackRef.current === "waiting") injectPlaybackRef.current = "heard";
   }, []);
 
+  const flushPendingAudio = useCallback(async () => {
+    holdAudioRef.current = false;
+    const queued = pendingAudioRef.current.splice(0);
+    for (const chunk of queued) {
+      await play(chunk);
+    }
+  }, [play]);
+
   const send = useCallback((payload: Record<string, unknown>) => {
+    if (payload.type === "inject_narration") {
+      audioGenerationRef.current += 1;
+      stopPlayback();
+      injectPlaybackRef.current = "waiting";
+    }
     if (sessionReadyRef.current && socketRef.current?.readyState === WebSocket.OPEN) {
       socketRef.current.send(JSON.stringify(payload));
       return;
     }
     queuedControlsRef.current.push(payload);
-  }, []);
+  }, [stopPlayback]);
 
   const start = useCallback(async () => {
     try {
       audioGenerationRef.current += 1;
       sessionReadyRef.current = false;
       playbackRef.current = 0;
+      holdAudioRef.current = false;
+      toolInFlightRef.current = 0;
+      pendingAudioRef.current = [];
       sourcesRef.current.clear();
       queuedControlsRef.current = [];
       setStatus("connecting");
@@ -118,6 +156,11 @@ export function useVoiceBridge({ onToolCall, onInterruption, onCaption, onAgentA
       socket.onopen = () => setStatus("listening");
       socket.onmessage = async (event) => {
         if (event.data instanceof ArrayBuffer) {
+          const playingInject = injectPlaybackRef.current !== "idle";
+          if (!playingInject && (holdAudioRef.current || toolInFlightRef.current > 0)) {
+            pendingAudioRef.current.push(event.data);
+            return;
+          }
           await play(event.data);
           return;
         }
@@ -134,31 +177,49 @@ export function useVoiceBridge({ onToolCall, onInterruption, onCaption, onAgentA
           sessionReadyRef.current = true;
           queuedControlsRef.current.splice(0).forEach((payload) => socket.send(JSON.stringify(payload)));
         }
-        if (message.type === "voice_state" && message.state) setStatus(message.state);
+        if (message.type === "voice_state" && message.state) {
+          if (message.state === "thinking") holdAudioRef.current = true;
+          if (message.state === "speaking" && toolInFlightRef.current === 0) {
+            await flushPendingAudio();
+          }
+          setStatus(message.state);
+        }
         if (message.type === "agent_audio_done") {
+          if (injectPlaybackRef.current === "waiting") return;
+          if (injectPlaybackRef.current === "heard") injectPlaybackRef.current = "idle";
+          holdAudioRef.current = false;
           const generation = audioGenerationRef.current;
           window.setTimeout(() => {
             if (generation === audioGenerationRef.current) onAgentAudioDone();
           }, Math.max(0, (playbackRef.current - (outputContextRef.current?.currentTime ?? 0)) * 1000));
         }
         if (message.type === "transcript" && message.speaker === "agent") onCaption(message.text ?? "");
+        if (message.type === "flush_audio") {
+          stopPlayback();
+        }
         if (message.type === "interruption") {
           audioGenerationRef.current += 1;
-          sourcesRef.current.forEach((source) => {
-            try {
-              source.stop();
-            } catch {
-              // The source may have already finished.
-            }
-          });
-          sourcesRef.current.clear();
-          playbackRef.current = 0;
+          holdAudioRef.current = false;
+          toolInFlightRef.current = 0;
+          injectPlaybackRef.current = "idle";
+          stopPlayback();
           onInterruption();
           setStatus("listening");
         }
         if (message.type === "tool_call" && message.name) {
+          toolInFlightRef.current += 1;
+          holdAudioRef.current = true;
+          pendingAudioRef.current = [];
           const content = await onToolCall({ id: message.id, name: message.name, arguments: message.arguments });
           socket.send(JSON.stringify({ type: "function_call_response", id: message.id, name: message.name, content }));
+          toolInFlightRef.current = Math.max(0, toolInFlightRef.current - 1);
+          if (message.name === "control_guided_tour") {
+            audioGenerationRef.current += 1;
+            stopPlayback();
+            holdAudioRef.current = false;
+          } else if (toolInFlightRef.current === 0) {
+            await flushPendingAudio();
+          }
         }
         if (message.type === "voice_error") setStatus("error");
       };
@@ -170,7 +231,7 @@ export function useVoiceBridge({ onToolCall, onInterruption, onCaption, onAgentA
       stop();
       setStatus("error");
     }
-  }, [onAgentAudioDone, onCaption, onInterruption, onToolCall, play, stop]);
+  }, [flushPendingAudio, onAgentAudioDone, onCaption, onInterruption, onToolCall, play, stop, stopPlayback]);
 
   useEffect(() => stop, [stop]);
   return { status, start, stop, send };

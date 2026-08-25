@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 from contextlib import suppress
 from pathlib import Path
 from typing import Any
@@ -35,6 +36,17 @@ DEFAULT_HOUSE_RULES = [
 ]
 
 
+_SPEAK_MARKDOWN = re.compile(r"[*`#_]+")
+
+
+def strip_speak_markdown(text: str) -> str:
+    return re.sub(r"\s+", " ", _SPEAK_MARKDOWN.sub(" ", text)).strip()
+
+
+def strip_stars(text: str) -> str:
+    return text.replace("*", "")
+
+
 def format_agreement_rules(raw: Any) -> str:
     if isinstance(raw, list) and raw:
         lines: list[str] = []
@@ -43,13 +55,13 @@ def format_agreement_rules(raw: Any) -> str:
                 lines.append(f"{item.get('title', '')}: {item.get('body', '')}")
             else:
                 lines.append(str(item))
-        return "\n".join(lines)
+        return "\n".join(strip_speak_markdown(line) for line in lines)
     return "\n".join(f"{title}: {body}" for title, body in DEFAULT_HOUSE_RULES)
 
 FUNCTIONS = [
     {
         "name": "show_slide",
-        "description": "Show the slide that best answers the user's question.",
+        "description": "Call this before speaking whenever the answer belongs on a different slide. Overview is only a one-glance summary of Mafia. It does not answer questions about a role, night, day, a common dispute, or house rules. Wait for the result, then speak.",
         "parameters": {
             "type": "object",
             "additionalProperties": False,
@@ -87,7 +99,7 @@ FUNCTIONS = [
     },
     {
         "name": "control_guided_tour",
-        "description": "Start, resume, restart, or stop the guided deck presentation.",
+        "description": "Call this immediately when they want the whole deck presented. Use restart to start from the first slide. Do not speak and do not ask if they are ready; the app narrates two sentences per slide and auto-advances.",
         "parameters": {
             "type": "object",
             "additionalProperties": False,
@@ -109,21 +121,21 @@ FUNCTIONS = [
 
 PROMPT = "\n\n".join(
     AGENT["personality"]
-    + ["## Application behavior"]
+    + ["Application behavior"]
     + AGENT["behavior"]
-    + ["## Deck briefing"]
+    + ["Deck briefing"]
     + [f"{slide['id']}: {slide['briefing']}" for slide in DECK["slides"]]
     + [
-        "## Current house rules on the last slide",
+        "Current house rules on the last slide",
         format_agreement_rules(None),
-        "Each rule has a title and a description. When the user wants one changed, call edit_agreement_rules with replace_rule, the current title in ruleId, and their new sentence in body.",
+        "Each rule has a title and a description. When reading them aloud, say the title as ordinary words, then the description. Never wrap titles in asterisks. When the user wants one changed, call edit_agreement_rules with replace_rule, the current title in ruleId, and their new sentence in body.",
     ]
 )
 
 
-def speak_provider(model: str) -> dict[str, str]:
+def speak_provider(model: str) -> dict[str, Any]:
     version = "v2" if model.startswith("flux-") else "v1"
-    return {"type": "deepgram", "version": version, "model": model}
+    return {"type": "deepgram", "version": version, "model": model, "speed": 1.1}
 
 
 def settings_payload(settings: Settings | None = None) -> dict[str, Any]:
@@ -177,7 +189,7 @@ async def bridge_deepgram(browser: WebSocket, settings: Settings) -> None:
                                         "type": "FunctionCallResponse",
                                         "id": payload["id"],
                                         "name": payload["name"],
-                                        "content": payload["content"],
+                                        "content": strip_stars(str(payload.get("content", ""))),
                                     }
                                 )
                             )
@@ -202,15 +214,18 @@ async def bridge_deepgram(browser: WebSocket, settings: Settings) -> None:
                                 json.dumps(
                                     {
                                         "type": "InjectAgentMessage",
-                                        "behavior": "default",
-                                        "message": payload.get("message", ""),
+                                        "behavior": "interrupt",
+                                        "message": strip_speak_markdown(str(payload.get("message", ""))),
                                     }
                                 )
                             )
 
             async def deepgram_to_browser() -> None:
+                suppress_starred_audio = False
                 async for message in deepgram:
                     if isinstance(message, bytes):
+                        if suppress_starred_audio:
+                            continue
                         await browser.send_bytes(message)
                         continue
                     event = json.loads(message)
@@ -218,11 +233,29 @@ async def bridge_deepgram(browser: WebSocket, settings: Settings) -> None:
                     if event_type == "SettingsApplied":
                         await browser.send_json({"type": "session_ready"})
                     elif event_type == "ConversationText":
+                        role = event.get("role", "agent")
+                        content = str(event.get("content") or "")
+                        if role != "user" and "*" in content:
+                            content = strip_stars(content)
+                            suppress_starred_audio = True
+                            if content.strip():
+                                await browser.send_json({"type": "flush_audio"})
+                                await deepgram.send(
+                                    json.dumps(
+                                        {
+                                            "type": "InjectAgentMessage",
+                                            "behavior": "interrupt",
+                                            "message": content,
+                                        }
+                                    )
+                                )
+                        elif role != "user":
+                            suppress_starred_audio = False
                         await browser.send_json(
                             {
                                 "type": "transcript",
-                                "speaker": event.get("role", "agent"),
-                                "text": event.get("content", ""),
+                                "speaker": role,
+                                "text": content,
                             }
                         )
                     elif event_type == "FunctionCallRequest":

@@ -44,6 +44,18 @@ describe("agreement rules", () => {
     expect(result.nextState.agreementRules[0].body).toBe("The Doctor may protect themselves once during the game.");
   });
 
+  it("strips markdown stars from a spoken title", () => {
+    const result = editAgreementRules(createInitialState("overview"), {
+      operation: "replace_rule",
+      ruleId: "Doctor Self Save",
+      title: "**Doctor Self Save**",
+      body: "the Doctor may protect themselves once during the game",
+    });
+    expect(result.result.ok).toBe(true);
+    expect(result.nextState.agreementRules[0].title).toBe("Doctor Self Save");
+    expect(result.result.message).not.toMatch(/\*/);
+  });
+
   it("keeps the current title when the user only changes the sentence", () => {
     const result = editAgreementRules(createInitialState("overview"), {
       ruleId: "the doctor self save",

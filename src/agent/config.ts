@@ -63,7 +63,7 @@ export function buildAgentSessionConfig(options: BuildConfigOptions): AgentSessi
           type: "deepgram",
           version: speakModel.startsWith("flux-") ? "v2" : "v1",
           model: speakModel,
-          speed: 1.05,
+          speed: 1.1,
         },
       },
     },

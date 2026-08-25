@@ -4,7 +4,7 @@ export const AGENT_FUNCTIONS = [
   {
     name: "show_slide",
     description:
-      "Display the slide most relevant to the user's current question. Use semantic slide IDs. Calling the already-visible slide is fine.",
+      "Call this before speaking whenever the answer belongs on a different slide. Overview is only a one-glance summary. Wait for the result, then speak.",
     parameters: {
       type: "object",
       additionalProperties: false,

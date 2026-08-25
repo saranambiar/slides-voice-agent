@@ -92,8 +92,8 @@ describe("DESIGN.md contracts", () => {
   });
 });
 
-describe("sequential slide hops", () => {
-  it("walks every intermediate slide when jumping ahead", async () => {
+describe("slide jumps", () => {
+  it("opens the target slide directly when jumping ahead", async () => {
     vi.stubGlobal(
       "matchMedia",
       (query: string) =>
@@ -104,7 +104,6 @@ describe("sequential slide hops", () => {
           removeEventListener: () => undefined,
         }) as MediaQueryList,
     );
-    vi.useFakeTimers();
     const { rerender, container } = renderShell();
     expect(visibleLabel(container)).toMatch(/someone is lying already/i);
 
@@ -123,16 +122,6 @@ describe("sequential slide hops", () => {
 
     await act(async () => {
       await Promise.resolve();
-    });
-    expect(visibleLabel(container)).toMatch(/the usual suspects/i);
-
-    await act(async () => {
-      vi.advanceTimersByTime(200);
-    });
-    expect(visibleLabel(container)).toMatch(/night shift/i);
-
-    await act(async () => {
-      vi.advanceTimersByTime(200);
     });
     expect(visibleLabel(container)).toMatch(/the public trial/i);
   });

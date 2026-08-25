@@ -1,4 +1,5 @@
 import { isSlideId, MAX_AGREEMENT_RULES } from "../content/manifest";
+import { stripSpeakMarkdown } from "../text/speakable";
 import type {
   AgreementRule,
   ProductState,
@@ -26,6 +27,7 @@ function snapshot(state: ProductState, extra: Partial<ToolResult> & { ok: boolea
     revision: extra.revision ?? state.rulesRevision,
     rules: extra.rules ?? state.agreementRules,
     ...extra,
+    message: stripSpeakMarkdown(extra.message),
   };
 }
 
@@ -149,7 +151,7 @@ function findRuleIndex(rules: AgreementRule[], ruleId: string, title?: unknown):
 }
 
 function cleanRuleBody(body: unknown): string {
-  let cleanBody = String(body ?? "").trim().replace(/\s+/g, " ").replace(/^["']|["']$/g, "");
+  let cleanBody = stripSpeakMarkdown(String(body ?? "")).replace(/^["']|["']$/g, "");
   if (cleanBody && /^[a-z]/.test(cleanBody)) {
     cleanBody = `${cleanBody[0].toUpperCase()}${cleanBody.slice(1)}`;
   }
@@ -160,7 +162,7 @@ function cleanRuleBody(body: unknown): string {
 }
 
 function validateTitle(title: unknown): { ok: true; title: string } | { ok: false } {
-  const cleanTitle = String(title ?? "").trim().replace(/\s+/g, " ");
+  const cleanTitle = stripSpeakMarkdown(String(title ?? ""));
   const words = cleanTitle.split(" ").filter(Boolean);
   if (words.length < 2 || words.length > 6 || !/^[A-Za-z][A-Za-z' -]*$/.test(cleanTitle)) {
     return { ok: false };

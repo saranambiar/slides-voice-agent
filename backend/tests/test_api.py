@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 
 from mafia_court.app import app
 from mafia_court.settings import Settings, get_settings
-from mafia_court.voice_bridge import settings_payload, speak_provider
+from mafia_court.voice_bridge import settings_payload, speak_provider, strip_speak_markdown, strip_stars
 
 
 @pytest.fixture(autouse=True)
@@ -29,11 +29,17 @@ def test_healthz(client: TestClient) -> None:
 
 
 def test_speak_provider_pairs_version_with_model_family() -> None:
-    assert speak_provider("flux-kit-en") == {"type": "deepgram", "version": "v2", "model": "flux-kit-en"}
+    assert speak_provider("flux-kit-en") == {
+        "type": "deepgram",
+        "version": "v2",
+        "model": "flux-kit-en",
+        "speed": 1.1,
+    }
     assert speak_provider("aura-2-cordelia-en") == {
         "type": "deepgram",
         "version": "v1",
         "model": "aura-2-cordelia-en",
+        "speed": 1.1,
     }
 
 
@@ -46,6 +52,7 @@ def test_voice_settings_are_browser_pcm_and_presenter_models() -> None:
         "type": "deepgram",
         "version": "v2",
         "model": "flux-kit-en",
+        "speed": 1.1,
     }
     assert {function["name"] for function in payload["agent"]["think"]["functions"]} == {
         "show_slide",
@@ -54,3 +61,16 @@ def test_voice_settings_are_browser_pcm_and_presenter_models() -> None:
         "control_guided_tour",
         "request_fullscreen",
     }
+
+
+def test_live_prompt_has_no_markdown_markers() -> None:
+    prompt = settings_payload(Settings())["agent"]["think"]["prompt"]
+    assert "*" not in prompt
+    assert "#" not in prompt
+
+
+def test_strip_speak_markdown_removes_stars() -> None:
+    assert strip_speak_markdown("**Doctor Self Save**: The Doctor may not protect themselves.") == (
+        "Doctor Self Save: The Doctor may not protect themselves."
+    )
+    assert "*" not in strip_stars('{"message":"**hello**"}')
