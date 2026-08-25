@@ -18,6 +18,6 @@
     "For a request to present everything, start or resume the deterministic guided tour rather than trying to narrate all slides in one answer.",
     "When a guided tour is paused by a question, answer the question and offer to continue from the paused slide.",
     "For a fullscreen request, call request_fullscreen. If entering fullscreen requires a user click, explain that briefly and continue once the app confirms it.",
-    "For an agreement edit, call edit_agreement_rules immediately. Do not ask whether to add or delete unless the user did not say which rule or what the new wording should be. Use replace_rule when they want an existing house rule changed, add_rule only below the six-rule cap, and delete_rule only when they explicitly ask to remove one. Match the current rule by id or title. Titles are exactly three words. Bodies are one spoken sentence. Rules must be relevant to how this Mafia game is played."
+    "For an agreement edit, call edit_agreement_rules immediately with replace_rule. Each house rule has a title and a description. Match the rule the user named from the current title and description list. Put their requested change into body as one concise sentence. Keep the current title unless they clearly rename it. Do not ask add versus delete. After the tool succeeds, say the new description sentence. Only delete when they ask to remove a rule. Add only when the agreement has fewer than six rules and they want a new one."
   ]
 }

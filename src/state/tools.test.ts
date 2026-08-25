@@ -24,8 +24,8 @@ describe("agreement rules", () => {
     const result = editAgreementRules(state, {
       operation: "replace_rule",
       ruleId: "tied-votes-revote",
-      title: "Only Two",
-      body: "This is invalid.",
+      title: "Tied Votes Revote",
+      body: "Nope.",
     });
     expect(result.result.ok).toBe(false);
     expect(result.nextState.agreementRules).toEqual(state.agreementRules);
@@ -42,6 +42,16 @@ describe("agreement rules", () => {
     expect(result.result.ok).toBe(true);
     expect(result.nextState.agreementRules[0].id).toBe("doctor-self-save");
     expect(result.nextState.agreementRules[0].body).toBe("The Doctor may protect themselves once during the game.");
+  });
+
+  it("keeps the current title when the user only changes the sentence", () => {
+    const result = editAgreementRules(createInitialState("overview"), {
+      ruleId: "the doctor self save",
+      body: "the doctor can save themselves at night",
+    });
+    expect(result.result.ok).toBe(true);
+    expect(result.nextState.agreementRules[0].title).toBe("Doctor Self Save");
+    expect(result.nextState.agreementRules[0].body).toBe("The doctor can save themselves at night.");
   });
 
   it("replaces a rule and opens the agreement", () => {

@@ -97,12 +97,24 @@ export function showSlide(state: ProductState, slideId: string): { nextState: Pr
 
 type AgreementOperation = "replace_rule" | "add_rule" | "delete_rule";
 
+const RULE_STOP_WORDS = new Set([
+  "the", "and", "for", "rule", "rules", "house", "that", "this", "want", "please",
+  "change", "make", "edit", "our", "last", "slide", "into", "from", "with",
+]);
+
 function normalizeRuleKey(value: string): string {
   return value.trim().toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }
 
+function ruleTokens(value: string): string[] {
+  return normalizeRuleKey(value)
+    .split(" ")
+    .filter((word) => word.length > 2 && !RULE_STOP_WORDS.has(word));
+}
+
 function findRuleIndex(rules: AgreementRule[], ruleId: string, title?: unknown): number {
   const rawId = String(ruleId ?? "").trim();
+  const spokenTitle = String(title ?? "").trim();
   if (rawId) {
     const byId = rules.findIndex((rule) => rule.id === rawId);
     if (byId >= 0) return byId;
@@ -112,13 +124,31 @@ function findRuleIndex(rules: AgreementRule[], ruleId: string, title?: unknown):
     );
     if (bySpoken >= 0) return bySpoken;
   }
-  const titleKey = normalizeRuleKey(String(title ?? ""));
-  if (!titleKey) return -1;
-  return rules.findIndex((rule) => normalizeRuleKey(rule.title) === titleKey);
+
+  const phrase = normalizeRuleKey([rawId, spokenTitle].filter(Boolean).join(" "));
+  if (phrase) {
+    const substringHits = rules.flatMap((rule, index) => {
+      const titleKey = normalizeRuleKey(rule.title);
+      return titleKey.includes(phrase) || phrase.includes(titleKey) ? [index] : [];
+    });
+    if (substringHits.length === 1) return substringHits[0];
+  }
+
+  const query = ruleTokens(`${rawId} ${spokenTitle}`);
+  if (!query.length) return -1;
+
+  const scored = rules.map((rule, index) => {
+    const hay = ruleTokens(`${rule.id} ${rule.title}`);
+    const hits = query.filter((word) => hay.some((item) => item === word || item.includes(word) || word.includes(item))).length;
+    return { index, hits };
+  });
+  scored.sort((left, right) => right.hits - left.hits);
+  if (scored[0].hits === 0) return -1;
+  if (scored.length > 1 && scored[0].hits === scored[1].hits) return -1;
+  return scored[0].index;
 }
 
-function validateRule(title: unknown, body: unknown): { ok: true; title: string; body: string } | { ok: false; message: string } {
-  const cleanTitle = String(title ?? "").trim().replace(/\s+/g, " ");
+function cleanRuleBody(body: unknown): string {
   let cleanBody = String(body ?? "").trim().replace(/\s+/g, " ").replace(/^["']|["']$/g, "");
   if (cleanBody && /^[a-z]/.test(cleanBody)) {
     cleanBody = `${cleanBody[0].toUpperCase()}${cleanBody.slice(1)}`;
@@ -126,31 +156,43 @@ function validateRule(title: unknown, body: unknown): { ok: true; title: string;
   if (cleanBody && !/[.!?]$/.test(cleanBody)) {
     cleanBody += ".";
   }
-  if (cleanTitle.split(" ").length !== 3 || !/^[A-Za-z][A-Za-z' -]*$/.test(cleanTitle)) {
-    return { ok: false, message: "A rule title must be exactly three plain-English words." };
+  return cleanBody;
+}
+
+function validateTitle(title: unknown): { ok: true; title: string } | { ok: false } {
+  const cleanTitle = String(title ?? "").trim().replace(/\s+/g, " ");
+  const words = cleanTitle.split(" ").filter(Boolean);
+  if (words.length < 2 || words.length > 6 || !/^[A-Za-z][A-Za-z' -]*$/.test(cleanTitle)) {
+    return { ok: false };
   }
+  return { ok: true, title: cleanTitle };
+}
+
+function validateBody(body: unknown): { ok: true; body: string } | { ok: false; message: string } {
+  const cleanBody = cleanRuleBody(body);
   if (
-    cleanBody.length < 10
+    cleanBody.length < 8
     || cleanBody.length > 220
     || !/^[A-Z].*[.!?]$/.test(cleanBody)
     || /[.!?].+\S/.test(cleanBody.slice(0, -1))
   ) {
     return { ok: false, message: "A rule body must be one concise sentence." };
   }
-  if (!/\b(mafia|town|villager|doctor|detective|moderator|night|day|vote|role|player|eliminat|kill|talk|speak|phone|table|discussion|accus|game|house|save|protect|silent|dead|introduc|runoff|tie|agreement)\b/i.test(`${cleanTitle} ${cleanBody}`)) {
-    return { ok: false, message: "Agreement rules must govern this Mafia game or table behavior." };
-  }
-  return { ok: true, title: cleanTitle, body: cleanBody };
+  return { ok: true, body: cleanBody };
 }
 
 export function editAgreementRules(
   state: ProductState,
   raw: Record<string, unknown>,
 ): { nextState: ProductState; result: ToolResult } {
-  const operation = String(raw.operation ?? "") as AgreementOperation;
   const existing = state.agreementRules;
-  const targetIndex = findRuleIndex(existing, String(raw.ruleId ?? ""), raw.title);
+  const spokenRef = String(raw.rule ?? raw.ruleId ?? "");
+  const targetIndex = findRuleIndex(existing, spokenRef, raw.title);
   const ruleId = targetIndex >= 0 ? existing[targetIndex].id : String(raw.ruleId ?? "");
+  let operation = String(raw.operation ?? (targetIndex >= 0 ? "replace_rule" : "add_rule")) as AgreementOperation;
+  if (operation === "add_rule" && existing.length >= MAX_AGREEMENT_RULES && targetIndex >= 0) {
+    operation = "replace_rule";
+  }
 
   if (!["replace_rule", "add_rule", "delete_rule"].includes(operation)) {
     return invalidAgreementEdit(state, "Use replace_rule, add_rule, or delete_rule.");
@@ -171,14 +213,21 @@ export function editAgreementRules(
     rules = existing.filter((rule) => rule.id !== ruleId);
     changedRuleIds = [ruleId];
   } else {
-    const valid = validateRule(raw.title, raw.body);
-    if (!valid.ok) return invalidAgreementEdit(state, valid.message);
-    const duplicate = existing.some((rule) => rule.title.toLowerCase() === valid.title.toLowerCase() && rule.id !== ruleId);
+    const validBody = validateBody(raw.body);
+    if (!validBody.ok) return invalidAgreementEdit(state, validBody.message);
+    const namedTitle = validateTitle(raw.title);
+    const title = namedTitle.ok
+      ? namedTitle.title
+      : operation === "replace_rule" && targetIndex >= 0
+        ? existing[targetIndex].title
+        : "";
+    if (!title) return invalidAgreementEdit(state, "A rule title must be two to six plain-English words.");
+    const duplicate = existing.some((rule) => rule.title.toLowerCase() === title.toLowerCase() && rule.id !== ruleId);
     if (duplicate) return invalidAgreementEdit(state, "Each agreement rule needs a distinct title.");
     const nextRule: AgreementRule = {
-      id: operation === "add_rule" ? `${valid.title.toLowerCase().replace(/[^a-z]+/g, "-")}-${Date.now()}` : ruleId,
-      title: valid.title,
-      body: valid.body,
+      id: operation === "add_rule" ? `${title.toLowerCase().replace(/[^a-z]+/g, "-")}-${Date.now()}` : ruleId,
+      title,
+      body: validBody.body,
     };
     rules = operation === "add_rule"
       ? [...existing, nextRule]

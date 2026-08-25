@@ -21,15 +21,15 @@ export const AGENT_FUNCTIONS = [
   {
     name: "edit_agreement_rules",
     description:
-      "Add, replace, or delete one Mafia house rule on the final agreement. Match replace or delete by current rule id or three-word title. Use only for explicit edit requests.",
+      "Change one house rule on the final agreement. Use replace_rule. Pass the current title in ruleId and the user's new sentence in body. Keep the current title unless they rename it.",
     parameters: {
       type: "object",
       additionalProperties: false,
       properties: {
         operation: { type: "string", enum: ["replace_rule", "add_rule", "delete_rule"] },
         ruleId: { type: "string" },
-        title: { type: "string", description: "Exactly three words." },
-        body: { type: "string", description: "One concise sentence." },
+        title: { type: "string", description: "Keep the current title unless the user renamed it." },
+        body: { type: "string", description: "The user's new description sentence." },
       },
       required: ["operation"],
     },

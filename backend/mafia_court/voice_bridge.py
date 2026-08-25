@@ -25,6 +25,27 @@ def shared_json(name: str) -> dict[str, Any]:
 AGENT = shared_json("agent.json")
 DECK = shared_json("deck.json")
 
+DEFAULT_HOUSE_RULES = [
+    ("Doctor Self Save", "The Doctor may not protect themselves at night."),
+    ("Repeat Doctor Save", "The Doctor may not protect the same player on consecutive nights."),
+    ("Reveal Eliminated Roles", "The Moderator reveals an eliminated player's role after the vote."),
+    ("Dead Players Silent", "Eliminated players stay silent until the game ends."),
+    ("Tied Votes Revote", "A tied vote triggers one final runoff vote between the tied players."),
+    ("First Night Introductions", "The first night introduces roles and skips all game actions."),
+]
+
+
+def format_agreement_rules(raw: Any) -> str:
+    if isinstance(raw, list) and raw:
+        lines: list[str] = []
+        for item in raw:
+            if isinstance(item, dict):
+                lines.append(f"{item.get('title', '')}: {item.get('body', '')}")
+            else:
+                lines.append(str(item))
+        return "\n".join(lines)
+    return "\n".join(f"{title}: {body}" for title, body in DEFAULT_HOUSE_RULES)
+
 FUNCTIONS = [
     {
         "name": "show_slide",
@@ -43,7 +64,7 @@ FUNCTIONS = [
     },
     {
         "name": "edit_agreement_rules",
-        "description": "Add, replace, or delete one Mafia house rule on the final agreement only. Never use this for Slides 1 through 5 or unrelated content.",
+        "description": "Change one house rule on the final agreement. Use replace_rule for an existing title. Pass the current title in ruleId and the user's new sentence in body. Keep the same title unless they rename it.",
         "parameters": {
             "type": "object",
             "additionalProperties": False,
@@ -51,10 +72,10 @@ FUNCTIONS = [
                 "operation": {"type": "string", "enum": ["replace_rule", "add_rule", "delete_rule"]},
                 "ruleId": {
                     "type": "string",
-                    "description": "Current rule id or three-word title. Required for replace_rule and delete_rule.",
+                    "description": "Current rule title, such as Doctor Self Save, or its id.",
                 },
-                "title": {"type": "string", "description": "Exactly three words; required except when deleting."},
-                "body": {"type": "string", "description": "One concise sentence; required except when deleting."},
+                "title": {"type": "string", "description": "Keep the current title unless the user clearly renamed it."},
+                "body": {"type": "string", "description": "The new description sentence, using the user's wording."},
             },
             "required": ["operation"],
         },
@@ -93,8 +114,9 @@ PROMPT = "\n\n".join(
     + ["## Deck briefing"]
     + [f"{slide['id']}: {slide['briefing']}" for slide in DECK["slides"]]
     + [
-        "## Current agreement rule IDs",
-        "doctor-self-save, repeat-doctor-save, reveal-eliminated-roles, dead-players-silent, tied-votes-revote, first-night-introductions. Match a spoken request to one of these IDs or titles, then call edit_agreement_rules.",
+        "## Current house rules on the last slide",
+        format_agreement_rules(None),
+        "Each rule has a title and a description. When the user wants one changed, call edit_agreement_rules with replace_rule, the current title in ruleId, and their new sentence in body.",
     ]
 )
 
@@ -165,12 +187,12 @@ async def bridge_deepgram(browser: WebSocket, settings: Settings) -> None:
                                     {
                                         "type": "UpdatePrompt",
                                         "prompt": (
-                                            "CURRENT APPLICATION STATE: "
-                                            f"visible slide={payload.get('slideId')}; "
-                                            f"visible-slide briefing={payload.get('slideBriefing')}; "
-                                            f"tour phase={payload.get('tourPhase')}; "
-                                            f"agreement revision={payload.get('rulesRevision')}; "
-                                            f"agreement rules={payload.get('agreementRules')}."
+                                            "CURRENT APPLICATION STATE. Visible slide="
+                                            f"{payload.get('slideId')}. "
+                                            f"Tour phase={payload.get('tourPhase')}. "
+                                            f"Agreement revision={payload.get('rulesRevision')}. "
+                                            "Current house rules, each title then description:\n"
+                                            f"{format_agreement_rules(payload.get('agreementRules'))}"
                                         ),
                                     }
                                 )
