@@ -5,6 +5,7 @@ RUN npm ci || npm install
 COPY index.html vite.config.ts tsconfig.json tsconfig.app.json tsconfig.node.json eslint.config.js ./
 COPY src ./src
 COPY public ./public
+COPY shared ./shared
 RUN npm run build
 
 FROM python:3.12-slim-bookworm AS runtime
@@ -16,6 +17,7 @@ WORKDIR /app
 RUN useradd --create-home --uid 10001 appuser
 COPY pyproject.toml ./
 COPY backend ./backend
+COPY shared ./shared
 RUN pip install --no-cache-dir .
 COPY --from=frontend /app/dist ./frontend-dist
 USER appuser

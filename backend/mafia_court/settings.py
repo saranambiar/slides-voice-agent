@@ -8,6 +8,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     deepgram_api_key: str = ""
+    deepgram_speak_model: str = "flux-kit-en"
     port: int = 8000
     frontend_dist: str = "frontend-dist"
 

@@ -6,6 +6,7 @@ type Options = {
   onToolCall: (call: ToolCall) => Promise<string>;
   onInterruption: () => void;
   onCaption: (caption: string) => void;
+  onAgentAudioDone: () => void;
 };
 
 type VoiceStatus = "idle" | "connecting" | "listening" | "thinking" | "speaking" | "error";
@@ -23,7 +24,7 @@ function downsampleToPcm16(input: Float32Array, sourceRate: number): ArrayBuffer
   return output.buffer;
 }
 
-export function useVoiceBridge({ onToolCall, onInterruption, onCaption }: Options) {
+export function useVoiceBridge({ onToolCall, onInterruption, onCaption, onAgentAudioDone }: Options) {
   const [status, setStatus] = useState<VoiceStatus>("idle");
   const socketRef = useRef<WebSocket | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -32,8 +33,14 @@ export function useVoiceBridge({ onToolCall, onInterruption, onCaption }: Option
   const processorRef = useRef<ScriptProcessorNode | null>(null);
   const playbackRef = useRef(0);
   const sourcesRef = useRef(new Set<AudioBufferSourceNode>());
+  const queuedControlsRef = useRef<Record<string, unknown>[]>([]);
+  const audioGenerationRef = useRef(0);
+  const sessionReadyRef = useRef(false);
 
   const stop = useCallback(() => {
+    audioGenerationRef.current += 1;
+    sessionReadyRef.current = false;
+    playbackRef.current = 0;
     socketRef.current?.close();
     socketRef.current = null;
     processorRef.current?.disconnect();
@@ -66,8 +73,21 @@ export function useVoiceBridge({ onToolCall, onInterruption, onCaption }: Option
     playbackRef.current += buffer.duration;
   }, []);
 
+  const send = useCallback((payload: Record<string, unknown>) => {
+    if (sessionReadyRef.current && socketRef.current?.readyState === WebSocket.OPEN) {
+      socketRef.current.send(JSON.stringify(payload));
+      return;
+    }
+    queuedControlsRef.current.push(payload);
+  }, []);
+
   const start = useCallback(async () => {
     try {
+      audioGenerationRef.current += 1;
+      sessionReadyRef.current = false;
+      playbackRef.current = 0;
+      sourcesRef.current.clear();
+      queuedControlsRef.current = [];
       setStatus("connecting");
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
@@ -110,10 +130,27 @@ export function useVoiceBridge({ onToolCall, onInterruption, onCaption }: Option
           name?: string;
           arguments?: string;
         };
+        if (message.type === "session_ready") {
+          sessionReadyRef.current = true;
+          queuedControlsRef.current.splice(0).forEach((payload) => socket.send(JSON.stringify(payload)));
+        }
         if (message.type === "voice_state" && message.state) setStatus(message.state);
+        if (message.type === "agent_audio_done") {
+          const generation = audioGenerationRef.current;
+          window.setTimeout(() => {
+            if (generation === audioGenerationRef.current) onAgentAudioDone();
+          }, Math.max(0, (playbackRef.current - (outputContextRef.current?.currentTime ?? 0)) * 1000));
+        }
         if (message.type === "transcript" && message.speaker === "agent") onCaption(message.text ?? "");
         if (message.type === "interruption") {
-          sourcesRef.current.forEach((source) => source.stop());
+          audioGenerationRef.current += 1;
+          sourcesRef.current.forEach((source) => {
+            try {
+              source.stop();
+            } catch {
+              // The source may have already finished.
+            }
+          });
           sourcesRef.current.clear();
           playbackRef.current = 0;
           onInterruption();
@@ -133,8 +170,8 @@ export function useVoiceBridge({ onToolCall, onInterruption, onCaption }: Option
       stop();
       setStatus("error");
     }
-  }, [onCaption, onInterruption, onToolCall, play, stop]);
+  }, [onAgentAudioDone, onCaption, onInterruption, onToolCall, play, stop]);
 
   useEffect(() => stop, [stop]);
-  return { status, start, stop };
+  return { status, start, stop, send };
 }

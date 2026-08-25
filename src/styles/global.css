@@ -89,7 +89,7 @@ a:focus-visible,
 .deck-title {
   margin: 0;
   font-size: 18px;
-  text-align: right;
+  text-align: left;
   white-space: nowrap;
   color: var(--color-inverse-on-surface);
 }
@@ -110,6 +110,66 @@ a:focus-visible,
   height: 100%;
   padding: 28px;
   background: var(--color-background);
+}
+
+.app-shell:fullscreen,
+.app-shell:-webkit-full-screen {
+  width: 100%;
+  max-width: none;
+  padding: 18px 28px;
+  background: var(--color-background);
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.app-shell:fullscreen .top-nav,
+.app-shell:-webkit-full-screen .top-nav {
+  display: none;
+}
+
+.app-shell:fullscreen .voice-control-bar,
+.app-shell:-webkit-full-screen .voice-control-bar {
+  position: fixed;
+  top: 20px;
+  right: 24px;
+  z-index: 10;
+  height: auto;
+}
+
+.app-shell:fullscreen .voice-session,
+.app-shell:-webkit-full-screen .voice-session {
+  width: 58px;
+  min-height: 58px;
+  padding: 8px;
+  grid-template-columns: 1fr;
+  border-radius: 50%;
+}
+
+.app-shell:fullscreen .voice-session .waveform,
+.app-shell:-webkit-full-screen .voice-session .waveform {
+  width: 34px;
+  justify-self: center;
+}
+
+.app-shell:fullscreen .voice-status,
+.app-shell:fullscreen .voice-actions,
+.app-shell:-webkit-full-screen .voice-status,
+.app-shell:-webkit-full-screen .voice-actions {
+  display: none;
+}
+
+.fullscreen-confirm {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  z-index: 12;
+  transform: translateX(-50%);
+  padding: 10px 16px;
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-full);
+  background: var(--paper-base);
+  color: var(--color-primary);
+  box-shadow: var(--shadow-level-2);
+  cursor: pointer;
 }
 
 .slide-stage {
@@ -134,6 +194,14 @@ a:focus-visible,
   width: 100%;
   height: 100%;
   overflow: hidden;
+  background: var(--paper-base);
+}
+
+.static-slide-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
   background: var(--paper-base);
 }
 
@@ -324,6 +392,166 @@ a:focus-visible,
 .doodle-table th,
 .doodle-table td {
   border-bottom: 1px solid #201b15;
+}
+
+.slide-paper.agreement {
+  padding: 24px 34px 20px;
+  background: #fbfaf5;
+}
+
+.agreement .slide-num {
+  display: none;
+}
+
+.agreement h2 {
+  width: 100%;
+  padding-bottom: 10px;
+  text-align: center;
+  border-bottom: 1px solid #7f211f;
+  font-size: clamp(26px, 3vw, 40px);
+}
+
+.agreement .lede {
+  width: 100%;
+  max-width: none;
+  text-align: center;
+  font-size: 14px;
+}
+
+.agreement .rule-groups {
+  grid-template-columns: repeat(2, 1fr);
+  gap: 14px;
+  flex: 1;
+}
+
+.agreement .doodle-card {
+  padding: 12px 14px;
+  border: 1px solid #667052;
+  border-radius: 7px;
+  box-shadow: none;
+  background: #fffefa;
+}
+
+.agreement .doodle-card:nth-child(even) {
+  border-color: #7f211f;
+}
+
+.agreement .doodle-card h3 {
+  margin: 0 0 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid color-mix(in srgb, #201b15 25%, transparent);
+  font-family: var(--font-headline);
+  font-size: 18px;
+  color: #4e583d;
+}
+
+.agreement .choice-row {
+  display: grid;
+  grid-template-columns: 78px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  padding: 6px 0;
+  border-bottom: 1px solid color-mix(in srgb, #201b15 15%, transparent);
+}
+
+.agreement .choice-row:last-child {
+  border-bottom: 0;
+}
+
+.agreement .choice-row p {
+  color: #201b15;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.agreement .chip {
+  padding: 3px 6px;
+  font-size: 9px;
+  border-radius: 4px;
+  border-color: color-mix(in srgb, #7f211f 45%, transparent);
+  background: transparent;
+  color: #201b15;
+}
+
+.agreement .chip.selected {
+  background: #7f211f;
+  border-color: #7f211f;
+  color: #fff;
+}
+
+.agreement .agreement-footer {
+  padding-top: 10px;
+  border-top: 1px solid #7f211f;
+  flex: 0 0 auto;
+}
+
+.agreement .chip-row {
+  flex-wrap: nowrap;
+  gap: 4px;
+}
+
+.agreement-rule-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: 8px 22px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  flex: 1;
+}
+
+.agreement-rule {
+  display: grid;
+  grid-template-columns: 28px 1fr;
+  gap: 8px;
+  align-items: center;
+  padding: 9px 0;
+  border-bottom: 1px solid color-mix(in srgb, #201b15 18%, transparent);
+  animation: agreementRuleIn 280ms ease both;
+}
+
+.agreement-rule.changed {
+  background: color-mix(in srgb, #d6b34c 16%, transparent);
+  animation: agreementRuleIn 280ms ease both, agreementRuleHighlight 1.6s ease;
+}
+
+.agreement-rule-number {
+  padding-top: 2px;
+  color: #7f211f;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.agreement-rule h3 {
+  margin: 0 0 3px;
+  color: #4e583d;
+  font-family: var(--font-headline);
+  font-size: 16px;
+}
+
+.agreement-rule p {
+  margin: 0;
+  color: #201b15;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.agreement-download {
+  position: absolute;
+  right: 4px;
+  bottom: 16px;
+  z-index: 2;
+}
+
+@keyframes agreementRuleIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes agreementRuleHighlight {
+  0%, 100% { background: transparent; }
+  30%, 70% { background: color-mix(in srgb, #d6b34c 20%, transparent); }
 }
 
 .slide-kicker {
@@ -759,14 +987,6 @@ a:focus-visible,
 .waveform-muted span {
   animation: none;
   opacity: 0.45;
-}
-
-.pdf-capture {
-  position: absolute;
-  left: -10000px;
-  top: 0;
-  width: 816px;
-  background: var(--paper-base);
 }
 
 @keyframes slideInFromRight {

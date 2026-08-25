@@ -9,39 +9,24 @@ export const SLIDE_IDS = [
 
 export type SlideId = (typeof SLIDE_IDS)[number];
 
-export const RULE_IDS = [
-  "doctor_self_save",
-  "consecutive_saves",
-  "role_reveal",
-  "dead_players",
-  "tie_vote",
-  "first_night",
-] as const;
-
-export type RuleId = (typeof RULE_IDS)[number];
-
-export type HouseRules = {
-  doctor_self_save: "not_allowed" | "allowed";
-  consecutive_saves: "allowed" | "not_allowed";
-  role_reveal: "revealed" | "hidden";
-  dead_players: "silent" | "last_words";
-  tie_vote: "revote" | "no_elimination";
-  first_night: "introductions_only" | "full_actions";
+export type AgreementRule = {
+  id: string;
+  title: string;
+  body: string;
 };
 
-export type RuleChange = {
-  ruleId: RuleId;
-  value: string;
-};
+export type TourPhase = "awaiting_start" | "presenting" | "paused" | "awaiting_resume" | "complete";
 
 export type ProductState = {
   currentSlideId: SlideId;
-  houseRules: HouseRules;
+  agreementRules: AgreementRule[];
   rulesRevision: number;
   processedCallIds: string[];
   turnGeneration: number;
-  lastChangedRules: RuleId[];
+  lastChangedRuleIds: string[];
   downloadNotice: "idle" | "ready" | "blocked";
+  tourPhase: TourPhase;
+  tourIndex: number;
 };
 
 export type VoiceUiStatus =
@@ -54,7 +39,13 @@ export type VoiceUiStatus =
   | "reconnecting"
   | "error";
 
-export type ToolName = "show_slide" | "update_house_rules" | "download_agreement_pdf";
+export type ToolName =
+  | "show_slide"
+  | "update_house_rules"
+  | "download_agreement_pdf"
+  | "control_guided_tour"
+  | "request_fullscreen"
+  | "edit_agreement_rules";
 
 export type ToolResult = {
   ok: boolean;
@@ -62,16 +53,19 @@ export type ToolResult = {
   tool: ToolName;
   currentSlideId: SlideId;
   revision: number;
-  rules: HouseRules;
-  changedRules?: RuleId[];
-  invalidChange?: { ruleId: string; value: string };
-  allowedValues?: string[];
+  rules: AgreementRule[];
+  changedRuleIds?: string[];
   message: string;
 };
 
 export type ProductAction =
   | { type: "SHOW_SLIDE"; slideId: SlideId }
-  | { type: "APPLY_RULES"; rules: HouseRules; changedRules: RuleId[] }
+  | { type: "APPLY_AGREEMENT_RULES"; rules: AgreementRule[]; changedRuleIds: string[] }
   | { type: "SET_DOWNLOAD_NOTICE"; notice: ProductState["downloadNotice"] }
+  | { type: "START_TOUR"; restart?: boolean }
+  | { type: "ADVANCE_TOUR" }
+  | { type: "PAUSE_TOUR" }
+  | { type: "AWAIT_TOUR_RESUME" }
+  | { type: "STOP_TOUR" }
   | { type: "INTERRUPT_TURN" }
   | { type: "REPLACE_STATE"; state: ProductState };

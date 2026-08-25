@@ -4,8 +4,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from mafia_court.app import app
-from mafia_court.settings import get_settings
-from mafia_court.voice_bridge import settings_payload
+from mafia_court.settings import Settings, get_settings
+from mafia_court.voice_bridge import settings_payload, speak_provider
 
 
 @pytest.fixture(autouse=True)
@@ -28,13 +28,29 @@ def test_healthz(client: TestClient) -> None:
     assert response.json() == {"status": "ok"}
 
 
-def test_voice_settings_are_browser_pcm_and_managed_models() -> None:
-    payload = settings_payload()
+def test_speak_provider_pairs_version_with_model_family() -> None:
+    assert speak_provider("flux-kit-en") == {"type": "deepgram", "version": "v2", "model": "flux-kit-en"}
+    assert speak_provider("aura-2-cordelia-en") == {
+        "type": "deepgram",
+        "version": "v1",
+        "model": "aura-2-cordelia-en",
+    }
+
+
+def test_voice_settings_are_browser_pcm_and_presenter_models() -> None:
+    payload = settings_payload(Settings(deepgram_speak_model="flux-kit-en"))
     assert payload["audio"]["input"] == {"encoding": "linear16", "sample_rate": 16000}
     assert payload["audio"]["output"]["sample_rate"] == 24000
     assert payload["agent"]["think"]["provider"]["model"] == "gpt-4o-mini"
+    assert payload["agent"]["speak"]["provider"] == {
+        "type": "deepgram",
+        "version": "v2",
+        "model": "flux-kit-en",
+    }
     assert {function["name"] for function in payload["agent"]["think"]["functions"]} == {
         "show_slide",
-        "update_house_rules",
+        "edit_agreement_rules",
         "download_agreement_pdf",
+        "control_guided_tour",
+        "request_fullscreen",
     }

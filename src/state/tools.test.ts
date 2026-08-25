@@ -1,53 +1,94 @@
 import { describe, expect, it } from "vitest";
 import { createInitialState, productReducer } from "../state/reducer";
-import { executeTool, showSlide, updateHouseRules, validateRuleChanges } from "../state/tools";
+import { editAgreementRules, executeTool, showSlide } from "../state/tools";
 
-describe("house rules", () => {
-  it("rejects invalid values without mutation", () => {
+describe("guided tour state", () => {
+  it("resumes the narrated slide after an interruption", () => {
+    let state = createInitialState();
+    state = productReducer(state, { type: "START_TOUR", restart: true });
+    state = productReducer(state, { type: "ADVANCE_TOUR" });
+    state = productReducer(state, { type: "PAUSE_TOUR" });
+    state = productReducer(state, { type: "SHOW_SLIDE", slideId: "rule_disputes" });
+    state = productReducer(state, { type: "AWAIT_TOUR_RESUME" });
+    state = productReducer(state, { type: "START_TOUR" });
+
+    expect(state.tourPhase).toBe("presenting");
+    expect(state.currentSlideId).toBe("roles");
+    expect(state.tourIndex).toBe(1);
+  });
+});
+
+describe("agreement rules", () => {
+  it("rejects malformed text without mutation", () => {
     const state = createInitialState();
-    const result = updateHouseRules(state, [{ ruleId: "tie_vote", value: "arm_wrestling" }]);
+    const result = editAgreementRules(state, {
+      operation: "replace_rule",
+      ruleId: "tied-votes-revote",
+      title: "Only Two",
+      body: "This is invalid.",
+    });
     expect(result.result.ok).toBe(false);
-    expect(result.nextState.houseRules).toEqual(state.houseRules);
+    expect(result.nextState.agreementRules).toEqual(state.agreementRules);
     expect(result.nextState.rulesRevision).toBe(1);
   });
 
-  it("applies an atomic batch and opens the agreement", () => {
+  it("replaces a rule matched by spoken title", () => {
+    const result = editAgreementRules(createInitialState("overview"), {
+      operation: "replace_rule",
+      ruleId: "Doctor Self Save",
+      title: "Doctor Self Save",
+      body: "the Doctor may protect themselves once during the game",
+    });
+    expect(result.result.ok).toBe(true);
+    expect(result.nextState.agreementRules[0].id).toBe("doctor-self-save");
+    expect(result.nextState.agreementRules[0].body).toBe("The Doctor may protect themselves once during the game.");
+  });
+
+  it("replaces a rule and opens the agreement", () => {
     const state = createInitialState("overview");
-    const result = updateHouseRules(state, [
-      { ruleId: "doctor_self_save", value: "allowed" },
-      { ruleId: "dead_players", value: "last_words" },
-    ]);
+    const result = editAgreementRules(state, {
+      operation: "replace_rule",
+      ruleId: "doctor-self-save",
+      title: "Doctor Saves Self",
+      body: "The Doctor may protect themselves once during the game.",
+    });
     expect(result.result.ok).toBe(true);
     expect(result.nextState.currentSlideId).toBe("agreement");
-    expect(result.nextState.houseRules.doctor_self_save).toBe("allowed");
-    expect(result.nextState.houseRules.dead_players).toBe("last_words");
+    expect(result.nextState.agreementRules[0].body).toContain("may protect themselves");
     expect(result.nextState.rulesRevision).toBe(2);
   });
 
-  it("rejects mixed-validity batches entirely", () => {
-    const validated = validateRuleChanges([
-      { ruleId: "doctor_self_save", value: "allowed" },
-      { ruleId: "tie_vote", value: "rock_paper_scissors" },
-    ]);
-    expect(validated.ok).toBe(false);
+  it("caps additions at six rules", () => {
+    const result = editAgreementRules(createInitialState(), {
+      operation: "add_rule",
+      title: "No Phones Allowed",
+      body: "Players keep phones off the table during the game.",
+    });
+    expect(result.result.ok).toBe(false);
   });
 
   it("is idempotent for duplicate call ids", async () => {
     const state = createInitialState();
-    const first = await executeTool("update_house_rules", { changes: [{ ruleId: "doctor_self_save", value: "allowed" }] }, {
+    const first = await executeTool("edit_agreement_rules", {
+      operation: "delete_rule",
+      ruleId: "doctor-self-save",
+    }, {
       state,
       generation: 0,
       callId: "call-1",
       download: async () => ({ ok: true, code: "DOWNLOADED" }),
     });
-    const second = await executeTool("update_house_rules", { changes: [{ ruleId: "doctor_self_save", value: "not_allowed" }] }, {
+    const second = await executeTool("edit_agreement_rules", {
+      operation: "delete_rule",
+      ruleId: "doctor-self-save",
+    }, {
       state: first.nextState,
       generation: 0,
       callId: "call-1",
       download: async () => ({ ok: true, code: "DOWNLOADED" }),
     });
     expect(second.result.code).toBe("IDEMPOTENT");
-    expect(second.nextState.houseRules.doctor_self_save).toBe("allowed");
+    expect(second.nextState.agreementRules).toHaveLength(5);
   });
 
   it("ignores stale navigation after interruption", async () => {
@@ -68,18 +109,19 @@ describe("house rules", () => {
     expect(result.result.code).toBe("ALREADY_VISIBLE");
   });
 
-  it("does not expose a mutation path for teaching slides", () => {
-    const validated = validateRuleChanges([{ ruleId: "overview", value: "rewrite" }]);
-    expect(validated.ok).toBe(false);
+  it("does not delete the final remaining rule", () => {
+    const state = { ...createInitialState(), agreementRules: [createInitialState().agreementRules[0]] };
+    const result = editAgreementRules(state, { operation: "delete_rule", ruleId: "doctor-self-save" });
+    expect(result.result.ok).toBe(false);
   });
 });
 
 describe("reducer", () => {
-  it("increments revision once per apply", () => {
+  it("increments revision once per agreement update", () => {
     const next = productReducer(createInitialState(), {
-      type: "APPLY_RULES",
-      rules: { ...createInitialState().houseRules, doctor_self_save: "allowed" },
-      changedRules: ["doctor_self_save"],
+      type: "APPLY_AGREEMENT_RULES",
+      rules: createInitialState().agreementRules.slice(0, 5),
+      changedRuleIds: ["doctor-self-save"],
     });
     expect(next.rulesRevision).toBe(2);
     expect(next.currentSlideId).toBe("agreement");

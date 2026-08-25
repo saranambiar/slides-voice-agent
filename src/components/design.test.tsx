@@ -1,6 +1,5 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
-import { createRef } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PresentationShell } from "../components/PresentationShell";
 import { createInitialState } from "../state/reducer";
 import type { ProductState, VoiceUiStatus } from "../state/types";
@@ -16,12 +15,11 @@ function renderShell(overrides: {
       state={overrides.state ?? createInitialState()}
       status={overrides.status ?? "idle"}
       error={null}
-      agreementRef={createRef<HTMLDivElement>()}
       onStart={noop}
       onStop={noop}
       onNavigate={noop}
       onDownload={noop}
-      onRuleChange={noop}
+      onFullscreenRequest={noop}
     />,
   );
 }
@@ -34,6 +32,33 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   vi.unstubAllGlobals();
+});
+
+beforeEach(() => {
+  vi.stubGlobal(
+    "Image",
+    class {
+      src = "";
+    },
+  );
+  vi.stubGlobal(
+    "matchMedia",
+    (query: string) =>
+      ({
+        matches: false,
+        media: query,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      }) as MediaQueryList,
+  );
+  Object.defineProperty(navigator, "mediaDevices", {
+    configurable: true,
+    value: {
+      getUserMedia: vi.fn(async () => {
+        throw new DOMException("Not allowed in tests", "NotAllowedError");
+      }),
+    },
+  });
 });
 
 describe("DESIGN.md contracts", () => {
@@ -50,6 +75,11 @@ describe("DESIGN.md contracts", () => {
     expect(screen.getByRole("heading", { name: /slides on mafia rules/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /start conversation/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /next slide/i })).toBeInTheDocument();
+  });
+
+  it("shows Download PDF on the agreement slide", () => {
+    renderShell({ state: createInitialState("agreement") });
+    expect(screen.getByRole("button", { name: /download pdf/i })).toBeInTheDocument();
     expect(document.querySelector("[data-agreement-surface]")).toBeTruthy();
   });
 
@@ -83,12 +113,11 @@ describe("sequential slide hops", () => {
         state={createInitialState("day_phase")}
         status="idle"
         error={null}
-        agreementRef={createRef<HTMLDivElement>()}
         onStart={noop}
         onStop={noop}
         onNavigate={noop}
         onDownload={noop}
-        onRuleChange={noop}
+        onFullscreenRequest={noop}
       />,
     );
 

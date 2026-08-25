@@ -1,9 +1,7 @@
-import { isRuleId, isSlideId, RULE_MANIFEST, spokenRule } from "../content/manifest";
+import { isSlideId, MAX_AGREEMENT_RULES } from "../content/manifest";
 import type {
-  HouseRules,
+  AgreementRule,
   ProductState,
-  RuleChange,
-  RuleId,
   SlideId,
   ToolName,
   ToolResult,
@@ -26,7 +24,7 @@ function snapshot(state: ProductState, extra: Partial<ToolResult> & { ok: boolea
   return {
     currentSlideId: extra.currentSlideId ?? state.currentSlideId,
     revision: extra.revision ?? state.rulesRevision,
-    rules: extra.rules ?? state.houseRules,
+    rules: extra.rules ?? state.agreementRules,
     ...extra,
   };
 }
@@ -83,7 +81,7 @@ export function showSlide(state: ProductState, slideId: string): { nextState: Pr
   const nextState: ProductState = {
     ...state,
     currentSlideId: slideId,
-    lastChangedRules: slideId === "agreement" ? state.lastChangedRules : [],
+    lastChangedRuleIds: slideId === "agreement" ? state.lastChangedRuleIds : [],
   };
 
   return {
@@ -97,103 +95,121 @@ export function showSlide(state: ProductState, slideId: string): { nextState: Pr
   };
 }
 
-export function validateRuleChanges(changes: unknown): {
-  ok: true;
-  updates: RuleChange[];
-} | {
-  ok: false;
-  invalidChange: { ruleId: string; value: string };
-  allowedValues?: string[];
-  message: string;
-} {
-  if (!Array.isArray(changes) || changes.length === 0) {
-    return { ok: false, invalidChange: { ruleId: "", value: "" }, message: "Send at least one rule change." };
-  }
+type AgreementOperation = "replace_rule" | "add_rule" | "delete_rule";
 
-  const seen = new Set<string>();
-  const updates: RuleChange[] = [];
-
-  for (const item of changes) {
-    if (!item || typeof item !== "object") {
-      return { ok: false, invalidChange: { ruleId: "", value: "" }, message: "Each change needs a ruleId and value." };
-    }
-    const record = item as { ruleId?: unknown; value?: unknown; option?: unknown };
-    const ruleId = String(record.ruleId ?? "");
-    const value = String(record.value ?? record.option ?? "");
-
-    if (!isRuleId(ruleId)) {
-      return {
-        ok: false,
-        invalidChange: { ruleId, value },
-        message: "Only agreement rules can be edited. Slides 1 through 5 stay as written.",
-      };
-    }
-    if (seen.has(ruleId)) {
-      return {
-        ok: false,
-        invalidChange: { ruleId, value },
-        allowedValues: RULE_MANIFEST[ruleId].options.map((option) => option.value),
-        message: "Do not send the same rule twice in one batch.",
-      };
-    }
-    const allowed = RULE_MANIFEST[ruleId].options.map((option) => option.value);
-    if (!allowed.includes(value)) {
-      return {
-        ok: false,
-        invalidChange: { ruleId, value },
-        allowedValues: allowed,
-        message: `${RULE_MANIFEST[ruleId].label} only accepts ${allowed.join(" or ")}.`,
-      };
-    }
-    seen.add(ruleId);
-    updates.push({ ruleId, value });
-  }
-
-  return { ok: true, updates };
+function normalizeRuleKey(value: string): string {
+  return value.trim().toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }
 
-export function updateHouseRules(state: ProductState, changes: unknown): { nextState: ProductState; result: ToolResult } {
-  const validated = validateRuleChanges(changes);
-  if (!validated.ok) {
-    return {
-      nextState: state,
-      result: snapshot(state, {
-        ok: false,
-        code: "INVALID_RULE_VALUE",
-        tool: "update_house_rules",
-        invalidChange: validated.invalidChange,
-        allowedValues: validated.allowedValues,
-        message: validated.message,
-      }),
+function findRuleIndex(rules: AgreementRule[], ruleId: string, title?: unknown): number {
+  const rawId = String(ruleId ?? "").trim();
+  if (rawId) {
+    const byId = rules.findIndex((rule) => rule.id === rawId);
+    if (byId >= 0) return byId;
+    const spoken = normalizeRuleKey(rawId);
+    const bySpoken = rules.findIndex(
+      (rule) => normalizeRuleKey(rule.id) === spoken || normalizeRuleKey(rule.title) === spoken,
+    );
+    if (bySpoken >= 0) return bySpoken;
+  }
+  const titleKey = normalizeRuleKey(String(title ?? ""));
+  if (!titleKey) return -1;
+  return rules.findIndex((rule) => normalizeRuleKey(rule.title) === titleKey);
+}
+
+function validateRule(title: unknown, body: unknown): { ok: true; title: string; body: string } | { ok: false; message: string } {
+  const cleanTitle = String(title ?? "").trim().replace(/\s+/g, " ");
+  let cleanBody = String(body ?? "").trim().replace(/\s+/g, " ").replace(/^["']|["']$/g, "");
+  if (cleanBody && /^[a-z]/.test(cleanBody)) {
+    cleanBody = `${cleanBody[0].toUpperCase()}${cleanBody.slice(1)}`;
+  }
+  if (cleanBody && !/[.!?]$/.test(cleanBody)) {
+    cleanBody += ".";
+  }
+  if (cleanTitle.split(" ").length !== 3 || !/^[A-Za-z][A-Za-z' -]*$/.test(cleanTitle)) {
+    return { ok: false, message: "A rule title must be exactly three plain-English words." };
+  }
+  if (
+    cleanBody.length < 10
+    || cleanBody.length > 220
+    || !/^[A-Z].*[.!?]$/.test(cleanBody)
+    || /[.!?].+\S/.test(cleanBody.slice(0, -1))
+  ) {
+    return { ok: false, message: "A rule body must be one concise sentence." };
+  }
+  if (!/\b(mafia|town|villager|doctor|detective|moderator|night|day|vote|role|player|eliminat|kill|talk|speak|phone|table|discussion|accus|game|house|save|protect|silent|dead|introduc|runoff|tie|agreement)\b/i.test(`${cleanTitle} ${cleanBody}`)) {
+    return { ok: false, message: "Agreement rules must govern this Mafia game or table behavior." };
+  }
+  return { ok: true, title: cleanTitle, body: cleanBody };
+}
+
+export function editAgreementRules(
+  state: ProductState,
+  raw: Record<string, unknown>,
+): { nextState: ProductState; result: ToolResult } {
+  const operation = String(raw.operation ?? "") as AgreementOperation;
+  const existing = state.agreementRules;
+  const targetIndex = findRuleIndex(existing, String(raw.ruleId ?? ""), raw.title);
+  const ruleId = targetIndex >= 0 ? existing[targetIndex].id : String(raw.ruleId ?? "");
+
+  if (!["replace_rule", "add_rule", "delete_rule"].includes(operation)) {
+    return invalidAgreementEdit(state, "Use replace_rule, add_rule, or delete_rule.");
+  }
+  if (operation !== "add_rule" && targetIndex < 0) {
+    return invalidAgreementEdit(state, "That rule is not in the current agreement.");
+  }
+  if (operation === "delete_rule" && existing.length <= 1) {
+    return invalidAgreementEdit(state, "Keep at least one house rule in the agreement.");
+  }
+  if (operation === "add_rule" && existing.length >= MAX_AGREEMENT_RULES) {
+    return invalidAgreementEdit(state, `The agreement already has its maximum of ${MAX_AGREEMENT_RULES} rules.`);
+  }
+
+  let rules: AgreementRule[];
+  let changedRuleIds: string[];
+  if (operation === "delete_rule") {
+    rules = existing.filter((rule) => rule.id !== ruleId);
+    changedRuleIds = [ruleId];
+  } else {
+    const valid = validateRule(raw.title, raw.body);
+    if (!valid.ok) return invalidAgreementEdit(state, valid.message);
+    const duplicate = existing.some((rule) => rule.title.toLowerCase() === valid.title.toLowerCase() && rule.id !== ruleId);
+    if (duplicate) return invalidAgreementEdit(state, "Each agreement rule needs a distinct title.");
+    const nextRule: AgreementRule = {
+      id: operation === "add_rule" ? `${valid.title.toLowerCase().replace(/[^a-z]+/g, "-")}-${Date.now()}` : ruleId,
+      title: valid.title,
+      body: valid.body,
     };
+    rules = operation === "add_rule"
+      ? [...existing, nextRule]
+      : existing.map((rule) => (rule.id === ruleId ? nextRule : rule));
+    changedRuleIds = [nextRule.id];
   }
-
-  const nextRules: HouseRules = { ...state.houseRules };
-  const changedRules: RuleId[] = [];
-  for (const change of validated.updates) {
-    (nextRules as Record<RuleId, string>)[change.ruleId] = change.value;
-    changedRules.push(change.ruleId);
-  }
-
-  const nextState: ProductState = {
+  const nextState = {
     ...state,
-    houseRules: nextRules,
+    agreementRules: rules,
     rulesRevision: state.rulesRevision + 1,
-    currentSlideId: "agreement",
-    lastChangedRules: changedRules,
+    currentSlideId: "agreement" as const,
+    lastChangedRuleIds: changedRuleIds,
   };
-
-  const spoken = changedRules.map((ruleId) => spokenRule(ruleId, nextRules[ruleId])).join("; ");
-
   return {
     nextState,
     result: snapshot(nextState, {
       ok: true,
-      code: "UPDATED",
-      tool: "update_house_rules",
-      changedRules,
-      message: `Agreement updated: ${spoken}.`,
+      code: operation === "delete_rule" ? "DELETED" : "UPDATED",
+      tool: "edit_agreement_rules",
+      changedRuleIds,
+      message: operation === "delete_rule"
+        ? "The selected agreement rule was removed."
+        : `${rules.find((rule) => rule.id === changedRuleIds[0])?.body ?? "Agreement updated."}`,
     }),
+  };
+}
+
+function invalidAgreementEdit(state: ProductState, message: string): { nextState: ProductState; result: ToolResult } {
+  return {
+    nextState: state,
+    result: snapshot(state, { ok: false, code: "INVALID_AGREEMENT_EDIT", tool: "edit_agreement_rules", message }),
   };
 }
 
@@ -234,8 +250,8 @@ export async function executeTool(
     return { ...executed, nextState: withCall(executed.nextState, context.callId), ignore: false };
   }
 
-  if (name === "update_house_rules") {
-    const executed = updateHouseRules(context.state, args.changes);
+  if (name === "edit_agreement_rules") {
+    const executed = editAgreementRules(context.state, args);
     return { ...executed, nextState: withCall(executed.nextState, context.callId), ignore: false };
   }
 
@@ -255,7 +271,20 @@ export async function executeTool(
         message:
           download.code === "DOWNLOADED"
             ? "The current agreement PDF is downloading."
-            : "The PDF is ready, but the browser needs a click on Download PDF.",
+            : "The PDF could not be created from the current agreement.",
+      }),
+    };
+  }
+
+  if (name === "control_guided_tour" || name === "request_fullscreen") {
+    return {
+      nextState: withCall(context.state, context.callId),
+      ignore: false,
+      result: snapshot(context.state, {
+        ok: true,
+        code: "REQUESTED",
+        tool: name,
+        message: "Presentation control request received.",
       }),
     };
   }

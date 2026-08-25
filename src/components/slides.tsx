@@ -1,5 +1,4 @@
-import { RULE_LIST, RULE_MANIFEST } from "../content/manifest";
-import type { ProductState, RuleId } from "../state/types";
+import type { ProductState } from "../state/types";
 
 function Icon({ name }: { name: "mafia" | "town" | "night" | "day" | "moderator" | "villager" | "doctor" | "detective" | "win" }) {
   const common = { width: 24, height: 24, viewBox: "0 0 32 32", fill: "none", "aria-hidden": true as const };
@@ -230,11 +229,18 @@ export function DisputesSlide() {
           </tr>
         </thead>
         <tbody>
-          {RULE_LIST.map((rule) => (
-            <tr key={rule.id}>
-              <td>{rule.prompt}</td>
-              <td>{rule.options[0].label}</td>
-              <td>{rule.options[1].label}</td>
+          {[
+            ["Can the Doctor self-save?", "Not allowed", "Allowed"],
+            ["Can the Doctor repeat saves?", "Not allowed", "Allowed"],
+            ["Are roles revealed?", "Revealed", "Hidden"],
+            ["Can eliminated players talk?", "Silent", "Last words"],
+            ["What happens on a tie?", "Re-vote", "No elimination"],
+            ["How does night one work?", "Introductions only", "Full actions"],
+          ].map(([prompt, first, second]) => (
+            <tr key={prompt}>
+              <td>{prompt}</td>
+              <td>{first}</td>
+              <td>{second}</td>
             </tr>
           ))}
         </tbody>
@@ -244,23 +250,10 @@ export function DisputesSlide() {
   );
 }
 
-const RULE_GROUPS: { title: string; ids: RuleId[] }[] = [
-  { title: "Doctor", ids: ["doctor_self_save", "consecutive_saves"] },
-  { title: "Death", ids: ["role_reveal", "dead_players"] },
-  { title: "Voting", ids: ["tie_vote"] },
-  { title: "First night", ids: ["first_night"] },
-];
-
 export function AgreementSlide({
   state,
-  onDownload,
-  onRuleChange,
-  captureOnly = false,
 }: {
   state: ProductState;
-  onDownload: () => void;
-  onRuleChange?: (ruleId: RuleId, value: string) => void;
-  captureOnly?: boolean;
 }) {
   const today = new Date().toISOString().slice(0, 10);
   return (
@@ -268,48 +261,26 @@ export function AgreementSlide({
       <p className="slide-num">6.</p>
       <h2 data-font-role="headline">Friendship Preservation Agreement</h2>
       <p className="lede" data-font-role="body">Official house rules. Screenshot before anyone remembers a different version.</p>
-      <div className="rule-groups">
-        {RULE_GROUPS.map((group) => (
-          <section className="doodle-card tight" key={group.title}>
-            <h3>{group.title}</h3>
-            {group.ids.map((ruleId) => {
-              const rule = RULE_MANIFEST[ruleId];
-              const value = state.houseRules[ruleId];
-              return (
-                <div
-                  key={ruleId}
-                  className={`choice-row ${state.lastChangedRules.includes(ruleId) ? "changed" : ""}`}
-                  data-rule-id={ruleId}
-                >
-                  <p>{rule.label}</p>
-                  <div className="chip-row">
-                    {rule.options.map((option) => (
-                      <button
-                        key={option.value}
-                        type="button"
-                        className={`chip ${value === option.value ? "selected" : ""}`}
-                        disabled={captureOnly || !onRuleChange}
-                        onClick={() => onRuleChange?.(ruleId, option.value)}
-                      >
-                        {option.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-          </section>
+      <ol className="agreement-rule-list">
+        {state.agreementRules.map((rule, index) => (
+          <li
+            className={`agreement-rule ${state.lastChangedRuleIds.includes(rule.id) ? "changed" : ""}`}
+            data-rule-id={rule.id}
+            key={rule.id}
+          >
+            <span className="agreement-rule-number">{String(index + 1).padStart(2, "0")}</span>
+            <div>
+              <h3>{rule.title}</h3>
+              <p>{rule.body}</p>
+            </div>
+          </li>
         ))}
-      </div>
+        {state.agreementRules.length === 0 ? <li className="agreement-empty">Add a house rule to begin.</li> : null}
+      </ol>
       <footer className="agreement-footer">
         <p className="signature">
           Dated {today}. By starting, we waive the right to say “that is not how we played it last time.”
         </p>
-        {captureOnly ? null : (
-          <button className="btn btn-positive" type="button" onClick={onDownload}>
-            Download PDF
-          </button>
-        )}
       </footer>
     </article>
   );

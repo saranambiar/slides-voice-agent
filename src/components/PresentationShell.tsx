@@ -1,33 +1,34 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { SLIDE_MANIFEST, slideById } from "../content/manifest";
 import { neighboringSlide } from "../state/tools";
-import type { ProductState, RuleId, SlideId, VoiceUiStatus } from "../state/types";
+import type { ProductState, SlideId, VoiceUiStatus } from "../state/types";
 import { setMicrophoneEnabled, watchMicrophoneStreams } from "../voice/micMute";
 import { useMicLevel } from "../voice/useMicLevel";
 import { STATUS_COPY } from "../voice/voiceStatus";
 import {
   AgreementSlide,
-  DaySlide,
-  DisputesSlide,
-  NightSlide,
-  OverviewSlide,
-  RolesSlide,
 } from "./slides";
 
 type Props = {
   state: ProductState;
   status: VoiceUiStatus;
   error: string | null;
-  agreementRef: RefObject<HTMLDivElement | null>;
   onStart: () => void;
   onStop: () => void;
   onNavigate: (slideId: SlideId) => void;
   onDownload: () => void;
-  onRuleChange: (ruleId: RuleId, value: string) => void;
+  onFullscreenRequest: (mode: "enter" | "exit") => void;
 };
 
 const WAVEFORM_BARS = [18, 30, 44, 28, 54, 36, 24, 46, 34, 22, 40, 30];
 const HOP_MS = 200;
+const STATIC_SLIDE_IMAGES = [
+  "/slides/01-overview.jpg",
+  "/slides/02-roles.jpg",
+  "/slides/03-night.jpg",
+  "/slides/04-day.jpg",
+  "/slides/05-disputes.jpg",
+];
 
 function slideIndex(id: SlideId) {
   return SLIDE_MANIFEST.findIndex((item) => item.id === id);
@@ -36,23 +37,25 @@ function slideIndex(id: SlideId) {
 function renderSlide(
   slideId: SlideId,
   state: ProductState,
-  onDownload: () => void,
-  onRuleChange: (ruleId: RuleId, value: string) => void,
 ) {
   switch (slideId) {
     case "overview":
-      return <OverviewSlide />;
+      return <StaticSlide src="/slides/01-overview.jpg" alt="Mafia deck overview" />;
     case "roles":
-      return <RolesSlide />;
+      return <StaticSlide src="/slides/02-roles.jpg" alt="Mafia roles" />;
     case "night_phase":
-      return <NightSlide />;
+      return <StaticSlide src="/slides/03-night.jpg" alt="Mafia night phase" />;
     case "day_phase":
-      return <DaySlide />;
+      return <StaticSlide src="/slides/04-day.jpg" alt="Mafia day phase" />;
     case "rule_disputes":
-      return <DisputesSlide />;
+      return <StaticSlide src="/slides/05-disputes.jpg" alt="Mafia rule disputes" />;
     case "agreement":
-      return <AgreementSlide state={state} onDownload={onDownload} onRuleChange={onRuleChange} />;
+      return <AgreementSlide state={state} />;
   }
+}
+
+function StaticSlide({ src, alt }: { src: string; alt: string }) {
+  return <img className="static-slide-image" src={src} alt={alt} />;
 }
 
 export function PresentationShell(props: Props) {
@@ -63,11 +66,32 @@ export function PresentationShell(props: Props) {
   const [direction, setDirection] = useState<1 | -1>(1);
   const [presenting, setPresenting] = useState(false);
   const [micOn, setMicOn] = useState(true);
-  const deckRef = useRef<HTMLElement>(null);
+  const [fullscreenPending, setFullscreenPending] = useState(false);
+  const shellRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     watchMicrophoneStreams();
   }, []);
+
+  useEffect(() => {
+    STATIC_SLIDE_IMAGES.forEach((src) => {
+      const image = new Image();
+      image.src = src;
+    });
+  }, []);
+
+  useEffect(() => {
+    const onRequest = (event: Event) => {
+      const mode = (event as CustomEvent<string>).detail;
+      if (mode === "exit") {
+        void togglePresent();
+      } else {
+        setFullscreenPending(true);
+      }
+    };
+    window.addEventListener("presentation-fullscreen-request", onRequest);
+    return () => window.removeEventListener("presentation-fullscreen-request", onRequest);
+  });
 
   useEffect(() => {
     const target = targetId;
@@ -118,12 +142,12 @@ export function PresentationShell(props: Props) {
   }, []);
 
   const outgoing = useMemo(
-    () => (outgoingId ? renderSlide(outgoingId, props.state, props.onDownload, props.onRuleChange) : null),
-    [outgoingId, props.onDownload, props.onRuleChange, props.state],
+    () => (outgoingId ? renderSlide(outgoingId, props.state) : null),
+    [outgoingId, props.state],
   );
   const incoming = useMemo(
-    () => renderSlide(visibleId, props.state, props.onDownload, props.onRuleChange),
-    [props.onDownload, props.onRuleChange, props.state, visibleId],
+    () => renderSlide(visibleId, props.state),
+    [props.state, visibleId],
   );
 
   const isIdle = props.status === "idle" || props.status === "error";
@@ -145,7 +169,7 @@ export function PresentationShell(props: Props) {
         await document.exitFullscreen();
         return;
       }
-      await deckRef.current?.requestFullscreen();
+      await shellRef.current?.requestFullscreen();
     } catch {
       // Browser blocked fullscreen; stay in the current layout.
     }
@@ -158,8 +182,9 @@ export function PresentationShell(props: Props) {
   };
 
   return (
-    <div className={`app-shell ${props.status} ${presenting ? "presenting" : ""}`}>
+    <div ref={shellRef} className={`app-shell ${props.status} ${presenting ? "presenting" : ""}`}>
       <header className="top-nav">
+        <h1 className="deck-title" data-font-role="headline">Slides on Mafia Rules</h1>
         <button
           type="button"
           className="btn btn-secondary present-btn"
@@ -168,16 +193,21 @@ export function PresentationShell(props: Props) {
         >
           Present
         </button>
-        <h1 className="deck-title" data-font-role="headline">Slides on Mafia Rules</h1>
       </header>
 
-      <div className="pdf-capture" aria-hidden="true">
-        <div ref={props.agreementRef}>
-          <AgreementSlide state={props.state} onDownload={props.onDownload} captureOnly />
-        </div>
-      </div>
-
-      <main className="deck-frame" ref={deckRef}>
+      <main className="deck-frame">
+        {fullscreenPending ? (
+          <button
+            type="button"
+            className="fullscreen-confirm"
+            onClick={() => {
+              setFullscreenPending(false);
+              void togglePresent();
+            }}
+          >
+            Click to enter fullscreen
+          </button>
+        ) : null}
         <button
           type="button"
           className="nav-arrow nav-arrow-left"
@@ -221,7 +251,7 @@ export function PresentationShell(props: Props) {
         {props.state.downloadNotice !== "idle" ? (
           <div className="notice" role="status">
             {props.state.downloadNotice === "blocked"
-              ? "PDF is ready. Click Download PDF if the browser blocked it."
+              ? "The PDF could not be created. Try Download PDF again."
               : "Agreement PDF download started."}
           </div>
         ) : null}
@@ -232,7 +262,7 @@ export function PresentationShell(props: Props) {
         ) : null}
       </div>
 
-      <footer className={`voice-control-bar ${isIdle ? "voice-idle" : "voice-active"}`}>
+      <footer className={`voice-control-bar ${isIdle ? "voice-idle" : "voice-active"}`} data-font-role="body">
         {isIdle ? (
           <button
             type="button"
@@ -280,6 +310,11 @@ export function PresentationShell(props: Props) {
             </div>
           </div>
         )}
+        {props.state.currentSlideId === "agreement" ? (
+          <button className="btn btn-secondary agreement-download" type="button" onClick={props.onDownload}>
+            Download PDF
+          </button>
+        ) : null}
       </footer>
     </div>
   );

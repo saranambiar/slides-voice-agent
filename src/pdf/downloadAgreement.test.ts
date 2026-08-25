@@ -1,43 +1,59 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-
-vi.mock("html2canvas", () => ({
-  default: vi.fn(async () => {
-    const canvas = document.createElement("canvas");
-    canvas.width = 100;
-    canvas.height = 100;
-    canvas.toDataURL = () => "data:image/png;base64,aaaa";
-    return canvas;
-  }),
-}));
+import { defaultAgreementRules } from "../content/manifest";
 
 vi.mock("jspdf", () => ({
   jsPDF: class {
     internal = { pageSize: { getWidth: () => 612, getHeight: () => 792 } };
-    addImage() {
+    setFont() {
       return this;
     }
-    save() {
+    setFontSize() {
       return this;
+    }
+    text() {
+      return this;
+    }
+    splitTextToSize(text: string) {
+      return [text];
+    }
+    addPage() {
+      return this;
+    }
+    output(type: string) {
+      if (type === "blob") return new Blob(["pdf"], { type: "application/pdf" });
+      return "";
     }
   },
 }));
 
 describe("pdf export", () => {
   beforeEach(() => {
-    document.body.innerHTML = '<div data-agreement-surface="true">agreement</div>';
+    URL.createObjectURL = vi.fn(() => "blob:agreement");
+    URL.revokeObjectURL = vi.fn();
   });
 
   it("shares one download helper for UI and voice", async () => {
+    const click = vi.fn();
+    const originalCreate = document.createElement.bind(document);
+    vi.spyOn(document, "createElement").mockImplementation((tag: string) => {
+      const element = originalCreate(tag);
+      if (tag === "a") {
+        Object.defineProperty(element, "click", { value: click });
+      }
+      return element;
+    });
+
     const { downloadAgreementPdf, AGREEMENT_PDF_NAME } = await import("./downloadAgreement");
-    const result = await downloadAgreementPdf(document.querySelector("[data-agreement-surface]") as HTMLElement);
+    const result = await downloadAgreementPdf(defaultAgreementRules());
     expect(result.ok).toBe(true);
     expect(result.code).toBe("DOWNLOADED");
     expect(AGREEMENT_PDF_NAME).toBe("mafia-house-rules.pdf");
+    expect(click).toHaveBeenCalled();
   });
 
-  it("fails closed without a capture node", async () => {
+  it("fails closed without current rules", async () => {
     const { downloadAgreementPdf } = await import("./downloadAgreement");
-    const result = await downloadAgreementPdf(null);
+    const result = await downloadAgreementPdf([]);
     expect(result.ok).toBe(false);
     expect(result.code).toBe("DOWNLOAD_FAILED");
   });

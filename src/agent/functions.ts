@@ -1,4 +1,4 @@
-import { RULE_LIST, SLIDE_MANIFEST } from "../content/manifest";
+import { SLIDE_MANIFEST } from "../content/manifest";
 
 export const AGENT_FUNCTIONS = [
   {
@@ -19,34 +19,19 @@ export const AGENT_FUNCTIONS = [
     },
   },
   {
-    name: "update_house_rules",
+    name: "edit_agreement_rules",
     description:
-      "Apply one or more house-rule amendments to the Friendship Preservation Agreement. The app will open Slide 6 automatically. Use only for explicit edit requests.",
+      "Add, replace, or delete one Mafia house rule on the final agreement. Match replace or delete by current rule id or three-word title. Use only for explicit edit requests.",
     parameters: {
       type: "object",
       additionalProperties: false,
       properties: {
-        changes: {
-          type: "array",
-          minItems: 1,
-          items: {
-            type: "object",
-            additionalProperties: false,
-            properties: {
-              ruleId: {
-                type: "string",
-                enum: RULE_LIST.map((rule) => rule.id),
-              },
-              value: {
-                type: "string",
-                description: "One allowed option for that rule.",
-              },
-            },
-            required: ["ruleId", "value"],
-          },
-        },
+        operation: { type: "string", enum: ["replace_rule", "add_rule", "delete_rule"] },
+        ruleId: { type: "string" },
+        title: { type: "string", description: "Exactly three words." },
+        body: { type: "string", description: "One concise sentence." },
       },
-      required: ["changes"],
+      required: ["operation"],
     },
   },
   {

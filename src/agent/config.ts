@@ -61,7 +61,7 @@ export function buildAgentSessionConfig(options: BuildConfigOptions): AgentSessi
       speak: {
         provider: {
           type: "deepgram",
-          version: "v2",
+          version: speakModel.startsWith("flux-") ? "v2" : "v1",
           model: speakModel,
           speed: 1.05,
         },

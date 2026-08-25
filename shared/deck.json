@@ -1,0 +1,40 @@
+{
+  "slides": [
+    {
+      "id": "overview",
+      "title": "Someone Is Lying Already",
+      "briefing": "Mafia is a team game with Mafia versus Town. Night hides private role actions, day is public discussion and a vote, Town wins by eliminating Mafia, and Mafia wins by matching or outnumbering Town.",
+      "narration": "Mafia starts with two teams and very little trustworthy information. At night, private roles act; during the day, everyone argues and votes. Town wins by removing every Mafia player, while Mafia wins once they can match the Town."
+    },
+    {
+      "id": "roles",
+      "title": "The Usual Suspects",
+      "briefing": "The Moderator runs the game. Mafia choose a kill. Villagers only discuss and vote. The Doctor protects a player, and the Detective privately checks whether a player is Mafia.",
+      "narration": "These are the core roles at the table. The Moderator keeps the game moving, Mafia coordinate in secret, and Town tries to make sense of a very confident set of accusations. Doctor and Detective are Town roles with useful night actions."
+    },
+    {
+      "id": "night_phase",
+      "title": "Night Shift",
+      "briefing": "At night, Mafia choose a target, Doctor chooses protection, Detective checks a player, and the Moderator announces only public information when everyone wakes.",
+      "narration": "Night is the private half of Mafia. The Mafia choose a target, the Doctor chooses someone to protect, and the Detective gets one private check. The Moderator keeps all of that information contained, because revealing it would make daytime much less interesting."
+    },
+    {
+      "id": "day_phase",
+      "title": "The Public Trial",
+      "briefing": "Day starts with the night result, then discussion, accusations, defenses, a vote, an elimination, and a win check.",
+      "narration": "Daytime is where the table has to turn limited evidence into a decision. Players discuss, accuse, defend themselves, and vote. After an elimination, check the win condition; otherwise, the game returns to night."
+    },
+    {
+      "id": "rule_disputes",
+      "title": "The Rules Everyone Fights About",
+      "briefing": "Mafia groups choose their own answers for Doctor self-save, repeated Doctor saves, revealed roles, dead-player talk, tied votes, and whether night one uses full actions.",
+      "narration": "This is where most groups discover that their version of Mafia is not universal. Decide these variants before the game starts, especially Doctor saves, revealed roles, tied votes, and the first night. It prevents remarkably creative memories later."
+    },
+    {
+      "id": "agreement",
+      "title": "Friendship Preservation Agreement",
+      "briefing": "The final agreement is the only editable slide. It records up to six plain-language Mafia house rules. Rules can be replaced, added, or deleted by voice and downloaded as a PDF.",
+      "narration": "This final agreement turns the group’s decisions into one clear set of house rules. It is the only editable part of the deck, and once everyone agrees, it can be downloaded before anyone remembers the rules differently."
+    }
+  ]
+}

@@ -1,18 +1,14 @@
-import { RULE_LIST, SLIDE_MANIFEST, spokenRule } from "../content/manifest";
+import { SLIDE_MANIFEST } from "../content/manifest";
 import type { ProductState } from "../state/types";
 
-export const GREETING = "Okay, what Mafia rule are your friends allegedly making up?";
+export const GREETING = "Hey — want me to walk you through how this Mafia game works?";
 
 export function buildPrompt(state: ProductState): string {
   const slides = SLIDE_MANIFEST.map(
     (slide) => `${slide.number}. ${slide.id} — ${slide.title}. ${slide.summary}`,
   ).join("\n");
 
-  const rules = RULE_LIST.map((rule) => {
-    const current = state.houseRules[rule.id];
-    const options = rule.options.map((option) => option.value).join(" | ");
-    return `${rule.id}: ${spokenRule(rule.id, current)}. Allowed: ${options}.`;
-  }).join("\n");
+  const rules = state.agreementRules.map((rule) => `${rule.id}: ${rule.title}. ${rule.body}`).join("\n");
 
   return `SPEAKING STYLE
 You are a voice. Keep answers to one or two short sentences. No markdown, lists, bullet points, tool names, IDs, or JSON. Do not narrate that you are about to call a tool. If you need a tool, call it first, then speak after the result.
@@ -42,10 +38,10 @@ NAVIGATION
 When another slide is clearly more relevant, call show_slide with that semantic slideId before explaining. Do not change slides for a follow-up that still belongs on the current slide. Never use keywords, regex, or hardcoded phrase maps; decide from meaning. If the user asks to edit a teaching slide, do not call a mutation tool. Say only the final agreement is editable.
 
 EDITS
-Call update_house_rules only for an explicit request to change the agreement. Questions such as can the Doctor save themselves must explain, not mutate. One call can include several changes. If a requested value is not allowed, do not guess. Ask which allowed option they want. After a successful update, the app opens the agreement slide automatically.
+On an explicit request to change the agreement, call edit_agreement_rules immediately. Do not ask add versus delete unless the user did not name the rule or the new wording. Use replace_rule for an existing house rule, add_rule only below the six-rule cap, and delete_rule only when they ask to remove one. Match the current rule by id or title. Titles have exactly three words. Bodies are one sentence. Only create Mafia house rules. After a successful update, the app opens the agreement slide automatically.
 
 DOWNLOADS
-If the user asks to download the agreement or last slide, call download_agreement_pdf. If they ask to download any other slide, explain that only the agreement is downloadable. If the tool returns DOWNLOAD_BLOCKED, tell them to click Download PDF. After a successful download, close with: Your rules are now legally binding in absolutely no jurisdiction.
+If the user asks to download the agreement or last slide, call download_agreement_pdf. If they ask to download any other slide, explain that only the agreement is downloadable. After a successful download, close with: Your rules are now legally binding in absolutely no jurisdiction.
 
 INTERRUPTION
 The user may cut you off. Stop. Answer the new request. Do not apologize at length.`;
