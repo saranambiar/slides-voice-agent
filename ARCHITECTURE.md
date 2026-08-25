@@ -1,6 +1,6 @@
-# Mafia Court architecture
+# Voice App for Mafia Slides architecture
 
-Mafia Court is intentionally a small realtime system: one browser application, one FastAPI service, and one managed Deepgram Voice Agent connection. The architecture keeps the permanent API key on the server while leaving visual state and product actions in the browser, where they can be applied immediately.
+The app is intentionally a small realtime system: one browser application, one FastAPI service, and one managed Deepgram Voice Agent connection. The architecture keeps the permanent API key on the server while leaving visual state and product actions in the browser, where they can be applied immediately.
 
 ## System overview
 
@@ -211,7 +211,7 @@ The PDF is generated entirely in the browser from current reducer state. It is n
 
 The container needs an HTTPS host that supports long-lived WebSockets because microphone access requires a secure context outside localhost and the voice bridge remains open for the session. Container platforms such as Railway, Render, Fly.io, or Cloud Run fit the current design.
 
-A frontend-only Vercel deployment is not sufficient for this repository as written: the FastAPI WebSocket must run on a persistent WebSocket-capable service. The local Docker path remains the simplest reviewer setup.
+A frontend-only Vercel deployment is not sufficient for this repository as written: the FastAPI WebSocket must run on a persistent WebSocket-capable service. The local Docker path remains the simplest setup.
 
 ## Trade-offs
 

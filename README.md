@@ -1,8 +1,8 @@
-# Mafia Court
+# Voice App for Mafia Slides
 
-Mafia Court is a voice-guided, six-slide overview of how to play Mafia. Ask about a role or rule and the agent moves to the right slide, explains it, and lets you interrupt whenever you want.
+This is a voice-guided, six-slide overview of how to play Mafia. Ask about a role or rule and the agent moves to the right slide, explains it, and lets you interrupt whenever you want.
 
-[Watch the 3-minute demo](https://www.loom.com/share/7b3d49954bac4469a869c26ad20af1ab)
+[Watch the 2-minute demo](https://www.loom.com/share/7b3d49954bac4469a869c26ad20af1ab)
 
 ## What it does
 
@@ -43,42 +43,83 @@ See [ARCHITECTURE.md](./ARCHITECTURE.md) for the full system and sequence diagra
 
 ## Setup
 
-The quickest reviewer path uses Docker. You need:
+The recommended setup uses Docker. You need:
 
 - Docker Desktop (or Docker Engine with Compose)
 - A Deepgram API key
 - Chrome or Edge with microphone access
 
-1. Clone the repository and enter it:
+### Set it up with an agent
+
+Copy this prompt into your coding agent:
+
+```text
+Set up and run this repository locally without changing the application code.
+
+1. Check that Git, Docker, and Docker Compose are installed and running.
+2. Clone https://github.com/saranambiar/slides-voice-agent.git if the repository is not already local.
+3. Enter the repository directory.
+4. Create .env from .env.example using the correct command for my operating system.
+5. Ask me to add my DEEPGRAM_API_KEY to .env if it is missing. Never print, commit, or expose the key.
+6. Run docker compose up --build.
+7. When the service is ready, tell me to open http://localhost:8000 in Chrome or Edge and allow microphone access.
+8. If setup fails, diagnose the error and give me the exact next command. Do not make product-code changes.
+```
+
+### macOS
+
+Open Terminal and run:
 
 ```bash
 git clone https://github.com/saranambiar/slides-voice-agent.git
 cd slides-voice-agent
-```
-
-2. Create the environment file:
-
-```bash
 cp .env.example .env
+open -e .env
 ```
 
-On Windows PowerShell, use `Copy-Item .env.example .env`.
-
-3. Open `.env` and set:
-
-```env
-DEEPGRAM_API_KEY=your_deepgram_api_key
-```
-
-4. Build and run:
+Set `DEEPGRAM_API_KEY` in `.env`, save it, then run:
 
 ```bash
 docker compose up --build
 ```
 
-5. Open [http://localhost:8000](http://localhost:8000), click **Start**, and allow microphone access. Press `Ctrl+C` to stop the app.
+### Windows
 
-On macOS, Linux, or WSL, `./run.sh` provides the same one-command Docker path after `.env` is configured.
+Open PowerShell and run:
+
+```powershell
+git clone https://github.com/saranambiar/slides-voice-agent.git
+Set-Location slides-voice-agent
+Copy-Item .env.example .env
+notepad .env
+```
+
+Set `DEEPGRAM_API_KEY` in `.env`, save it, then run:
+
+```powershell
+docker compose up --build
+```
+
+### Linux
+
+Open a terminal and run:
+
+```bash
+git clone https://github.com/saranambiar/slides-voice-agent.git
+cd slides-voice-agent
+cp .env.example .env
+${EDITOR:-nano} .env
+```
+
+Set `DEEPGRAM_API_KEY` in `.env`, save it, then run:
+
+```bash
+docker compose up --build
+```
+
+On every platform, open [http://localhost:8000](http://localhost:8000), click **Start**, and allow microphone access. Press `Ctrl+C` to stop the app.
+
+On macOS, Linux, or WSL, `./run.sh` provides the same Docker path after `.env` is configured.
 
 ### Run without Docker
 
