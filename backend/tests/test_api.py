@@ -69,6 +69,12 @@ def test_live_prompt_has_no_markdown_markers() -> None:
     assert "#" not in prompt
 
 
+def test_live_prompt_numbers_slides_in_order() -> None:
+    prompt = settings_payload(Settings())["agent"]["think"]["prompt"]
+    assert "Slide 5 of 6, id rule_disputes" in prompt
+    assert "1 overview, 2 roles, 3 night_phase, 4 day_phase, 5 rule_disputes, 6 agreement" in prompt
+
+
 def test_strip_speak_markdown_removes_stars() -> None:
     assert strip_speak_markdown("**Doctor Self Save**: The Doctor may not protect themselves.") == (
         "Doctor Self Save: The Doctor may not protect themselves."

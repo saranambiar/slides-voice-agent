@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { defaultAgreementRules } from "../content/manifest";
 
+const { pdfTexts } = vi.hoist(() => ({ pdfTexts: [] as string[] }));
+
 vi.mock("jspdf", () => ({
   jsPDF: class {
     internal = { pageSize: { getWidth: () => 612, getHeight: () => 792 } };
@@ -10,7 +12,8 @@ vi.mock("jspdf", () => ({
     setFontSize() {
       return this;
     }
-    text() {
+    text(value: unknown) {
+      pdfTexts.push(Array.isArray(value) ? value.join(" ") : String(value));
       return this;
     }
     splitTextToSize(text: string) {
@@ -28,6 +31,7 @@ vi.mock("jspdf", () => ({
 
 describe("pdf export", () => {
   beforeEach(() => {
+    pdfTexts.length = 0;
     URL.createObjectURL = vi.fn(() => "blob:agreement");
     URL.revokeObjectURL = vi.fn();
   });
@@ -49,6 +53,17 @@ describe("pdf export", () => {
     expect(result.code).toBe("DOWNLOADED");
     expect(AGREEMENT_PDF_NAME).toBe("mafia-house-rules.pdf");
     expect(click).toHaveBeenCalled();
+  });
+
+  it("writes the dated waiver under the rules", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 7, 25, 20, 1, 0));
+    const { downloadAgreementPdf } = await import("./downloadAgreement");
+    await downloadAgreementPdf(defaultAgreementRules());
+    expect(pdfTexts.join(" ")).toContain(
+      "Dated 2026-08-25. By starting, we waive the right to say",
+    );
+    vi.useRealTimers();
   });
 
   it("fails closed without current rules", async () => {

@@ -17,3 +17,8 @@ export function narrationForSlide(slideId: SlideId) {
 export function briefingForSlide(slideId: SlideId) {
   return PRESENTER_DECK.find((slide) => slide.id === slideId)?.briefing ?? "";
 }
+
+export function narrationDurationMs(text: string) {
+  const words = text.trim().split(/\s+/).filter(Boolean).length;
+  return Math.min(18_000, Math.max(10_000, words * 750 + 3_000));
+}

@@ -327,7 +327,7 @@ export async function executeTool(
     };
   }
 
-  if (name === "control_guided_tour" || name === "request_fullscreen") {
+  if (name === "control_guided_tour") {
     return {
       nextState: withCall(context.state, context.callId),
       ignore: false,
@@ -336,6 +336,22 @@ export async function executeTool(
         code: "REQUESTED",
         tool: name,
         message: "Presentation control request received.",
+      }),
+    };
+  }
+
+  if (name === "request_fullscreen") {
+    const mode = String(args.mode ?? "enter");
+    return {
+      nextState: withCall(context.state, context.callId),
+      ignore: false,
+      result: snapshot(context.state, {
+        ok: true,
+        code: "REQUESTED",
+        tool: name,
+        message: mode === "exit"
+          ? "Fullscreen exit requested."
+          : "Tell them to click Present at the top right. There is no other confirm button.",
       }),
     };
   }

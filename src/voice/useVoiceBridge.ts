@@ -40,6 +40,9 @@ export function useVoiceBridge({ onToolCall, onInterruption, onCaption, onAgentA
   const toolInFlightRef = useRef(0);
   const pendingAudioRef = useRef<ArrayBuffer[]>([]);
   const injectPlaybackRef = useRef<"idle" | "waiting" | "heard">("idle");
+  const ignoreInterruptUntilRef = useRef(0);
+  const injectStartedAtRef = useRef(0);
+  const discardUntilThinkRef = useRef(false);
 
   const stopPlayback = useCallback(() => {
     pendingAudioRef.current = [];
@@ -61,6 +64,8 @@ export function useVoiceBridge({ onToolCall, onInterruption, onCaption, onAgentA
     holdAudioRef.current = false;
     toolInFlightRef.current = 0;
     injectPlaybackRef.current = "idle";
+    injectStartedAtRef.current = 0;
+    discardUntilThinkRef.current = false;
     pendingAudioRef.current = [];
     socketRef.current?.close();
     socketRef.current = null;
@@ -103,11 +108,22 @@ export function useVoiceBridge({ onToolCall, onInterruption, onCaption, onAgentA
     }
   }, [play]);
 
+  const cutSpeech = useCallback(() => {
+    audioGenerationRef.current += 1;
+    holdAudioRef.current = false;
+    injectPlaybackRef.current = "idle";
+    discardUntilThinkRef.current = true;
+    stopPlayback();
+  }, [stopPlayback]);
+
   const send = useCallback((payload: Record<string, unknown>) => {
     if (payload.type === "inject_narration") {
       audioGenerationRef.current += 1;
       stopPlayback();
+      discardUntilThinkRef.current = false;
       injectPlaybackRef.current = "waiting";
+      injectStartedAtRef.current = Date.now();
+      ignoreInterruptUntilRef.current = Date.now() + 2000;
     }
     if (sessionReadyRef.current && socketRef.current?.readyState === WebSocket.OPEN) {
       socketRef.current.send(JSON.stringify(payload));
@@ -126,6 +142,7 @@ export function useVoiceBridge({ onToolCall, onInterruption, onCaption, onAgentA
       pendingAudioRef.current = [];
       sourcesRef.current.clear();
       queuedControlsRef.current = [];
+      discardUntilThinkRef.current = false;
       setStatus("connecting");
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
@@ -157,6 +174,7 @@ export function useVoiceBridge({ onToolCall, onInterruption, onCaption, onAgentA
       socket.onmessage = async (event) => {
         if (event.data instanceof ArrayBuffer) {
           const playingInject = injectPlaybackRef.current !== "idle";
+          if (!playingInject && discardUntilThinkRef.current) return;
           if (!playingInject && (holdAudioRef.current || toolInFlightRef.current > 0)) {
             pendingAudioRef.current.push(event.data);
             return;
@@ -178,7 +196,10 @@ export function useVoiceBridge({ onToolCall, onInterruption, onCaption, onAgentA
           queuedControlsRef.current.splice(0).forEach((payload) => socket.send(JSON.stringify(payload)));
         }
         if (message.type === "voice_state" && message.state) {
-          if (message.state === "thinking") holdAudioRef.current = true;
+          if (message.state === "thinking") {
+            discardUntilThinkRef.current = false;
+            holdAudioRef.current = true;
+          }
           if (message.state === "speaking" && toolInFlightRef.current === 0) {
             await flushPendingAudio();
           }
@@ -186,6 +207,7 @@ export function useVoiceBridge({ onToolCall, onInterruption, onCaption, onAgentA
         }
         if (message.type === "agent_audio_done") {
           if (injectPlaybackRef.current === "waiting") return;
+          if (injectPlaybackRef.current === "heard" && Date.now() - injectStartedAtRef.current < 2500) return;
           if (injectPlaybackRef.current === "heard") injectPlaybackRef.current = "idle";
           holdAudioRef.current = false;
           const generation = audioGenerationRef.current;
@@ -198,8 +220,10 @@ export function useVoiceBridge({ onToolCall, onInterruption, onCaption, onAgentA
           stopPlayback();
         }
         if (message.type === "interruption") {
+          if (Date.now() < ignoreInterruptUntilRef.current) return;
           audioGenerationRef.current += 1;
           holdAudioRef.current = false;
+          discardUntilThinkRef.current = false;
           toolInFlightRef.current = 0;
           injectPlaybackRef.current = "idle";
           stopPlayback();
@@ -234,5 +258,5 @@ export function useVoiceBridge({ onToolCall, onInterruption, onCaption, onAgentA
   }, [flushPendingAudio, onAgentAudioDone, onCaption, onInterruption, onToolCall, play, stop, stopPlayback]);
 
   useEffect(() => stop, [stop]);
-  return { status, start, stop, send };
+  return { status, start, stop, send, cutSpeech };
 }

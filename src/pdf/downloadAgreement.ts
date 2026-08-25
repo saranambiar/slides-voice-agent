@@ -1,4 +1,5 @@
 import { jsPDF } from "jspdf";
+import { agreementWaiver } from "../content/agreementCopy";
 import type { AgreementRule } from "../state/types";
 
 export const AGREEMENT_PDF_NAME = "mafia-house-rules.pdf";
@@ -57,6 +58,17 @@ export async function downloadAgreementPdf(rules: AgreementRule[] | null | undef
       pdf.text(bodyLines, margin, y);
       y += bodyLines.length * 14 + 16;
     }
+
+    const footerLines = pdf.splitTextToSize(agreementWaiver(), maxWidth) as string[];
+    if (y + footerLines.length * 14 + 12 > pageHeight - margin) {
+      pdf.addPage();
+      y = margin;
+    } else {
+      y += 12;
+    }
+    pdf.setFont("helvetica", "italic");
+    pdf.setFontSize(10);
+    pdf.text(footerLines, margin, y);
 
     triggerDownload(pdf.output("blob"), AGREEMENT_PDF_NAME);
     return { ok: true, code: "DOWNLOADED" };

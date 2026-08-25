@@ -1,3 +1,4 @@
+import { agreementWaiver } from "../content/agreementCopy";
 import type { ProductState } from "../state/types";
 
 function Icon({ name }: { name: "mafia" | "town" | "night" | "day" | "moderator" | "villager" | "doctor" | "detective" | "win" }) {
@@ -255,7 +256,6 @@ export function AgreementSlide({
 }: {
   state: ProductState;
 }) {
-  const today = new Date().toISOString().slice(0, 10);
   return (
     <article className="slide-paper doodle agreement" data-agreement-surface="true">
       <p className="slide-num">6.</p>
@@ -278,9 +278,7 @@ export function AgreementSlide({
         {state.agreementRules.length === 0 ? <li className="agreement-empty">Add a house rule to begin.</li> : null}
       </ol>
       <footer className="agreement-footer">
-        <p className="signature">
-          Dated {today}. By starting, we waive the right to say “that is not how we played it last time.”
-        </p>
+        <p className="signature">{agreementWaiver()}</p>
       </footer>
     </article>
   );

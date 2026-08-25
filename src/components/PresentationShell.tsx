@@ -66,7 +66,7 @@ export function PresentationShell(props: Props) {
   const [direction, setDirection] = useState<1 | -1>(1);
   const [presenting, setPresenting] = useState(false);
   const [micOn, setMicOn] = useState(true);
-  const [fullscreenPending, setFullscreenPending] = useState(false);
+  const [presentHint, setPresentHint] = useState(false);
   const shellRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -86,7 +86,7 @@ export function PresentationShell(props: Props) {
       if (mode === "exit") {
         void togglePresent();
       } else {
-        setFullscreenPending(true);
+        setPresentHint(true);
       }
     };
     window.addEventListener("presentation-fullscreen-request", onRequest);
@@ -115,7 +115,11 @@ export function PresentationShell(props: Props) {
   }, [targetId]);
 
   useEffect(() => {
-    const onChange = () => setPresenting(Boolean(document.fullscreenElement));
+    const onChange = () => {
+      const on = Boolean(document.fullscreenElement);
+      setPresenting(on);
+      if (on) setPresentHint(false);
+    };
     document.addEventListener("fullscreenchange", onChange);
     return () => document.removeEventListener("fullscreenchange", onChange);
   }, []);
@@ -143,6 +147,7 @@ export function PresentationShell(props: Props) {
   const visibleSlide = slideById(visibleId);
 
   const togglePresent = async () => {
+    setPresentHint(false);
     try {
       if (document.fullscreenElement) {
         await document.exitFullscreen();
@@ -166,7 +171,7 @@ export function PresentationShell(props: Props) {
         <h1 className="deck-title" data-font-role="headline">Slides on Mafia Rules</h1>
         <button
           type="button"
-          className="btn btn-secondary present-btn"
+          className={`btn btn-secondary present-btn ${presentHint ? "present-hint" : ""}`}
           onClick={() => void togglePresent()}
           aria-pressed={presenting}
         >
@@ -175,18 +180,6 @@ export function PresentationShell(props: Props) {
       </header>
 
       <main className="deck-frame">
-        {fullscreenPending ? (
-          <button
-            type="button"
-            className="fullscreen-confirm"
-            onClick={() => {
-              setFullscreenPending(false);
-              void togglePresent();
-            }}
-          >
-            Click to enter fullscreen
-          </button>
-        ) : null}
         <button
           type="button"
           className="nav-arrow nav-arrow-left"

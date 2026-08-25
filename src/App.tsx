@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { Landing } from "./components/Landing";
 import { PresentationShell } from "./components/PresentationShell";
-import { briefingForSlide, narrationForSlide } from "./content/presenterDeck";
+import { briefingForSlide, narrationDurationMs, narrationForSlide } from "./content/presenterDeck";
 import { downloadAgreementPdf } from "./pdf/downloadAgreement";
 import { createInitialState, productReducer } from "./state/reducer";
 import { executeTool, functionPayload } from "./state/tools";
@@ -16,6 +16,7 @@ export default function App() {
   const stateRef = useRef(state);
   const narratedIndexRef = useRef(-1);
   const awaitingTourNarrationRef = useRef(false);
+  const tourAdvanceTimerRef = useRef(0);
   stateRef.current = state;
 
   const download = useCallback(async () => {
@@ -26,7 +27,7 @@ export default function App() {
     async (call: { id?: string; name: string; arguments?: string }) => {
       const stateAtCall = stateRef.current;
       const execution = await executeTool(call.name, functionPayload(call), {
-        state: stateAtCall,
+        state: stateRef.current,
         generation: stateAtCall.turnGeneration,
         callId: call.id,
         download,
@@ -42,7 +43,10 @@ export default function App() {
         if (call.name === "control_guided_tour") {
           const action = String(functionPayload(call).action ?? "start");
           if (action === "stop") dispatch({ type: "STOP_TOUR" });
-          else dispatch({ type: "START_TOUR", restart: action === "restart" || action === "start" });
+          else {
+            narratedIndexRef.current = -1;
+            dispatch({ type: "START_TOUR", restart: action === "restart" || action === "start" });
+          }
         }
         if (call.name === "request_fullscreen") {
           requestFullscreen(String(functionPayload(call).mode ?? "enter"));
@@ -53,10 +57,11 @@ export default function App() {
     [download],
   );
 
-  const { status, start, stop, send } = useVoiceBridge({
+  const { status, start, stop, send, cutSpeech } = useVoiceBridge({
     onToolCall: handleToolCall,
     onInterruption: () => {
       awaitingTourNarrationRef.current = false;
+      window.clearTimeout(tourAdvanceTimerRef.current);
       dispatch({ type: "INTERRUPT_TURN" });
       dispatch({ type: "PAUSE_TOUR" });
     },
@@ -65,6 +70,7 @@ export default function App() {
       if (stateRef.current.tourPhase === "presenting") {
         if (!awaitingTourNarrationRef.current) return;
         awaitingTourNarrationRef.current = false;
+        window.clearTimeout(tourAdvanceTimerRef.current);
         dispatch({ type: "ADVANCE_TOUR" });
       } else if (stateRef.current.tourPhase === "paused") {
         dispatch({ type: "AWAIT_TOUR_RESUME" });
@@ -94,6 +100,7 @@ export default function App() {
     if (state.tourPhase === "awaiting_start" || state.tourPhase === "complete") {
       narratedIndexRef.current = -1;
       awaitingTourNarrationRef.current = false;
+      window.clearTimeout(tourAdvanceTimerRef.current);
     }
   }, [state.tourPhase]);
 
@@ -101,7 +108,21 @@ export default function App() {
     if (state.tourPhase !== "presenting" || narratedIndexRef.current === state.tourIndex) return;
     narratedIndexRef.current = state.tourIndex;
     awaitingTourNarrationRef.current = true;
-    send({ type: "inject_narration", message: stripSpeakMarkdown(narrationForSlide(state.currentSlideId)) });
+    const line = stripSpeakMarkdown(narrationForSlide(state.currentSlideId));
+    send({
+      type: "inject_narration",
+      message: line,
+      behavior: state.tourIndex === 0 ? "interrupt" : "queue",
+    });
+    window.clearTimeout(tourAdvanceTimerRef.current);
+    const slideIndex = state.tourIndex;
+    tourAdvanceTimerRef.current = window.setTimeout(() => {
+      if (stateRef.current.tourPhase !== "presenting") return;
+      if (!awaitingTourNarrationRef.current) return;
+      if (stateRef.current.tourIndex !== slideIndex) return;
+      awaitingTourNarrationRef.current = false;
+      dispatch({ type: "ADVANCE_TOUR" });
+    }, narrationDurationMs(line));
   }, [send, state.currentSlideId, state.tourIndex, state.tourPhase]);
 
   if (!showDeck) {
@@ -118,7 +139,24 @@ export default function App() {
         void start();
       }}
       onStop={stop}
-      onNavigate={(slideId: SlideId) => dispatch({ type: "SHOW_SLIDE", slideId })}
+      onNavigate={(slideId: SlideId) => {
+        if (slideId === state.currentSlideId) return;
+        cutSpeech();
+        awaitingTourNarrationRef.current = false;
+        window.clearTimeout(tourAdvanceTimerRef.current);
+        dispatch({ type: "PAUSE_TOUR" });
+        dispatch({ type: "INTERRUPT_TURN" });
+        dispatch({ type: "SHOW_SLIDE", slideId });
+        if (!sessionActive) return;
+        send({
+          type: "state_sync",
+          slideId,
+          slideBriefing: briefingForSlide(slideId),
+          tourPhase: state.tourPhase === "presenting" ? "paused" : state.tourPhase,
+          rulesRevision: state.rulesRevision,
+          agreementRules: state.agreementRules,
+        });
+      }}
       onFullscreenRequest={(mode) => requestFullscreen(mode)}
       onDownload={() => {
         void download().then((result) => {

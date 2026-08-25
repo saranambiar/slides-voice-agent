@@ -25,6 +25,8 @@ def shared_json(name: str) -> dict[str, Any]:
 
 AGENT = shared_json("agent.json")
 DECK = shared_json("deck.json")
+SLIDE_IDS = [str(slide["id"]) for slide in DECK["slides"]]
+SLIDE_COUNT = len(SLIDE_IDS)
 
 DEFAULT_HOUSE_RULES = [
     ("Doctor Self Save", "The Doctor may not protect themselves at night."),
@@ -58,10 +60,18 @@ def format_agreement_rules(raw: Any) -> str:
         return "\n".join(strip_speak_markdown(line) for line in lines)
     return "\n".join(f"{title}: {body}" for title, body in DEFAULT_HOUSE_RULES)
 
+
+def slide_number(slide_id: Any) -> int:
+    try:
+        return SLIDE_IDS.index(str(slide_id)) + 1
+    except ValueError:
+        return 0
+
+
 FUNCTIONS = [
     {
         "name": "show_slide",
-        "description": "Call this before speaking whenever the answer belongs on a different slide. Overview is only a one-glance summary of Mafia. It does not answer questions about a role, night, day, a common dispute, or house rules. Wait for the result, then speak.",
+        "description": "Call this before speaking whenever the answer belongs on a different slide, including when they name a slide by number (first through sixth), last, start, end, next, or previous. Overview is only a one-glance summary of Mafia. It does not answer questions about a role, night, day, a common dispute, or house rules. Wait for the result, then speak.",
         "parameters": {
             "type": "object",
             "additionalProperties": False,
@@ -109,7 +119,7 @@ FUNCTIONS = [
     },
     {
         "name": "request_fullscreen",
-        "description": "Request entering or exiting fullscreen presentation mode.",
+        "description": "Ask the user to click Present at the top right for fullscreen, or exit fullscreen. Do not mention a separate confirm popup.",
         "parameters": {
             "type": "object",
             "additionalProperties": False,
@@ -124,7 +134,10 @@ PROMPT = "\n\n".join(
     + ["Application behavior"]
     + AGENT["behavior"]
     + ["Deck briefing"]
-    + [f"{slide['id']}: {slide['briefing']}" for slide in DECK["slides"]]
+    + [
+        f"Slide {index} of {SLIDE_COUNT}, id {slide['id']}: {slide['briefing']}"
+        for index, slide in enumerate(DECK["slides"], start=1)
+    ]
     + [
         "Current house rules on the last slide",
         format_agreement_rules(None),
@@ -172,6 +185,7 @@ async def bridge_deepgram(browser: WebSocket, settings: Settings) -> None:
             max_size=64 * 1024 * 1024,
         ) as deepgram:
             await deepgram.send(json.dumps(settings_payload(settings)))
+            audio_gate = {"suppress_stars": False, "pass_inject": False}
 
             async def browser_to_deepgram() -> None:
                 while True:
@@ -199,8 +213,10 @@ async def bridge_deepgram(browser: WebSocket, settings: Settings) -> None:
                                     {
                                         "type": "UpdatePrompt",
                                         "prompt": (
-                                            "CURRENT APPLICATION STATE. Visible slide="
-                                            f"{payload.get('slideId')}. "
+                                            PROMPT
+                                            + "\n\nCURRENT APPLICATION STATE. The visible slide is ground truth for this, here, or on screen.\n"
+                                            f"Visible slide {slide_number(payload.get('slideId'))} of {SLIDE_COUNT}, id={payload.get('slideId')}. "
+                                            f"Briefing: {payload.get('slideBriefing') or ''}. "
                                             f"Tour phase={payload.get('tourPhase')}. "
                                             f"Agreement revision={payload.get('rulesRevision')}. "
                                             "Current house rules, each title then description:\n"
@@ -210,21 +226,22 @@ async def bridge_deepgram(browser: WebSocket, settings: Settings) -> None:
                                 )
                             )
                         elif payload.get("type") == "inject_narration":
+                            audio_gate["suppress_stars"] = False
+                            audio_gate["pass_inject"] = True
                             await deepgram.send(
                                 json.dumps(
                                     {
                                         "type": "InjectAgentMessage",
-                                        "behavior": "interrupt",
+                                        "behavior": payload.get("behavior") or "interrupt",
                                         "message": strip_speak_markdown(str(payload.get("message", ""))),
                                     }
                                 )
                             )
 
             async def deepgram_to_browser() -> None:
-                suppress_starred_audio = False
                 async for message in deepgram:
                     if isinstance(message, bytes):
-                        if suppress_starred_audio:
+                        if audio_gate["suppress_stars"] and not audio_gate["pass_inject"]:
                             continue
                         await browser.send_bytes(message)
                         continue
@@ -237,20 +254,21 @@ async def bridge_deepgram(browser: WebSocket, settings: Settings) -> None:
                         content = str(event.get("content") or "")
                         if role != "user" and "*" in content:
                             content = strip_stars(content)
-                            suppress_starred_audio = True
-                            if content.strip():
-                                await browser.send_json({"type": "flush_audio"})
-                                await deepgram.send(
-                                    json.dumps(
-                                        {
-                                            "type": "InjectAgentMessage",
-                                            "behavior": "interrupt",
-                                            "message": content,
-                                        }
+                            if not audio_gate["pass_inject"]:
+                                audio_gate["suppress_stars"] = True
+                                if content.strip():
+                                    await browser.send_json({"type": "flush_audio"})
+                                    await deepgram.send(
+                                        json.dumps(
+                                            {
+                                                "type": "InjectAgentMessage",
+                                                "behavior": "interrupt",
+                                                "message": content,
+                                            }
+                                        )
                                     )
-                                )
                         elif role != "user":
-                            suppress_starred_audio = False
+                            audio_gate["suppress_stars"] = False
                         await browser.send_json(
                             {
                                 "type": "transcript",
@@ -275,6 +293,7 @@ async def bridge_deepgram(browser: WebSocket, settings: Settings) -> None:
                     elif event_type == "AgentStartedSpeaking":
                         await browser.send_json({"type": "voice_state", "state": "speaking"})
                     elif event_type == "AgentAudioDone":
+                        audio_gate["pass_inject"] = False
                         await browser.send_json({"type": "voice_state", "state": "listening"})
                         await browser.send_json({"type": "agent_audio_done"})
                     elif event_type in {"Error", "Warning"}:
