@@ -46,7 +46,7 @@ See [ARCHITECTURE.md](./ARCHITECTURE.md) for the full system and sequence diagra
 The recommended setup uses Docker. You need:
 
 - Docker Desktop (or Docker Engine with Compose)
-- A Deepgram API key
+- A Deepgram API key (Member permissions or higher)
 - Chrome or Edge with microphone access
 
 ### Set it up with an agent

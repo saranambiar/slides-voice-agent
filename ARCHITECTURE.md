@@ -115,27 +115,6 @@ Holding audio while a tool is in flight prevents the answer from starting on the
 
 Manual navigation is treated as user intent, not just a visual animation. React immediately sends the new slide ID, slide briefing, tour phase, rules revision, and current agreement to FastAPI. The bridge combines that state with the stable base prompt and sends Deepgram an `UpdatePrompt`.
 
-```mermaid
-sequenceDiagram
-  actor User
-  participant UI as React UI
-  participant API as FastAPI /ws/voice
-  participant DG as Deepgram Voice Agent
-
-  Note over UI,DG: Old answer is still playing
-  User->>UI: Clicks another slide
-  UI->>UI: Stop playback and pause tour
-  UI->>UI: Increment turn generation
-  UI->>UI: Show the selected slide
-  UI->>API: state_sync with slide briefing
-  API->>DG: UpdatePrompt with visible slide as ground truth
-  User->>UI: Says "explain this"
-  UI->>API: Microphone PCM
-  API->>DG: Audio frames
-  DG-->>API: Speech from the visible slide context
-  API-->>UI: Agent audio
-```
-
 This closes a common multimodal-state gap: “this,” “here,” and “on screen” refer to what the user currently sees, not the topic from the previous spoken turn. Turn generation also prevents a late navigation request from an interrupted turn from moving the deck back.
 
 ## Interruption and audio cancellation
@@ -210,8 +189,6 @@ The PDF is generated entirely in the browser from current reducer state. It is n
 ## Deployment
 
 The container needs an HTTPS host that supports long-lived WebSockets because microphone access requires a secure context outside localhost and the voice bridge remains open for the session. Container platforms such as Railway, Render, Fly.io, or Cloud Run fit the current design.
-
-A frontend-only Vercel deployment is not sufficient for this repository as written: the FastAPI WebSocket must run on a persistent WebSocket-capable service. The local Docker path remains the simplest setup.
 
 ## Trade-offs
 
