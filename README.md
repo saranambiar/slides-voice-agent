@@ -54,12 +54,21 @@ Then open [http://localhost:8000](http://localhost:8000).
 
 ## Docker
 
+From WSL, the fastest path is:
+
+```bash
+chmod +x run.sh
+./run.sh
+```
+
+The script creates `.env` from `.env.example` if needed, then stops until `DEEPGRAM_API_KEY` is set. After that it runs `docker compose up --build` in the foreground and stays attached. Open [http://localhost:8000](http://localhost:8000). Ctrl+C stops the container.
+
+Equivalent manual command:
+
 ```bash
 cp .env.example .env   # add DEEPGRAM_API_KEY
 docker compose up --build
 ```
-
-Open [http://localhost:8000](http://localhost:8000).
 
 ## What the agent can do
 

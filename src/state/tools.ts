@@ -4,6 +4,7 @@ import type {
   ProductState,
   RuleChange,
   RuleId,
+  SlideId,
   ToolName,
   ToolResult,
 } from "./types";
@@ -269,4 +270,17 @@ export async function executeTool(
       message: "That action is not available.",
     }),
   };
+}
+
+export function neighboringSlide(current: SlideId, direction: -1 | 1): SlideId {
+  const order: SlideId[] = [
+    "overview",
+    "roles",
+    "night_phase",
+    "day_phase",
+    "rule_disputes",
+    "agreement",
+  ];
+  const index = order.indexOf(current);
+  return order[Math.min(order.length - 1, Math.max(0, index + direction))];
 }

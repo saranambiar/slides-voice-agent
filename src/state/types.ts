@@ -41,6 +41,7 @@ export type ProductState = {
   processedCallIds: string[];
   turnGeneration: number;
   lastChangedRules: RuleId[];
+  downloadNotice: "idle" | "ready" | "blocked";
 };
 
 export type VoiceUiStatus =
@@ -71,5 +72,6 @@ export type ToolResult = {
 export type ProductAction =
   | { type: "SHOW_SLIDE"; slideId: SlideId }
   | { type: "APPLY_RULES"; rules: HouseRules; changedRules: RuleId[] }
+  | { type: "SET_DOWNLOAD_NOTICE"; notice: ProductState["downloadNotice"] }
   | { type: "INTERRUPT_TURN" }
   | { type: "REPLACE_STATE"; state: ProductState };

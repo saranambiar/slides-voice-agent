@@ -15,8 +15,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 RUN useradd --create-home --uid 10001 appuser
 COPY pyproject.toml ./
-RUN pip install --no-cache-dir .
 COPY backend ./backend
+RUN pip install --no-cache-dir .
 COPY --from=frontend /app/dist ./frontend-dist
 USER appuser
 EXPOSE 8000

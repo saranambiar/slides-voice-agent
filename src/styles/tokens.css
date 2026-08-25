@@ -43,11 +43,15 @@
   --color-tertiary-fixed-dim: #b8ccb8;
   --color-on-tertiary-fixed: #0f1f13;
   --color-on-tertiary-fixed-variant: #3a4b3c;
-  --color-background: #fff8f4;
-  --color-on-background: #201b15;
+  --color-background: #362f29;
+  --color-on-background: #fbeee4;
   --color-surface-variant: #ede0d6;
   --color-accent: #c45c26;
   --color-border: color-mix(in srgb, var(--color-primary) 20%, transparent);
+  --paper-base: #fff8f4;
+  --paper-ink: #201b15;
+  --paper-muted: #4f453f;
+  --paper-sage: #3a4b3c;
   --font-headline: "Playfair Display", "Times New Roman", serif;
   --font-body: Inter, "Helvetica Neue", sans-serif;
   --text-headline-xl: 48px;
@@ -73,7 +77,9 @@
   --space-margin: 32px;
   --shadow-level-1: 0 4px 12px color-mix(in srgb, var(--color-primary) 8%, transparent);
   --shadow-level-2: 0 8px 24px color-mix(in srgb, var(--color-primary) 12%, transparent);
-  --max-page: 1200px;
+  --max-page: 1280px;
+  --top-nav-h: 56px;
+  --voice-bar-h: 76px;
 }
 
 @media (max-width: 720px) {

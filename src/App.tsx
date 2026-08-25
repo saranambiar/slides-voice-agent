@@ -3,24 +3,18 @@ import { PresentationShell } from "./components/PresentationShell";
 import { downloadAgreementPdf } from "./pdf/downloadAgreement";
 import { createInitialState, productReducer } from "./state/reducer";
 import { executeTool, functionPayload } from "./state/tools";
+import type { HouseRules, RuleId, SlideId } from "./state/types";
 import { useVoiceBridge } from "./voice/useVoiceBridge";
 
 export default function App() {
   const [state, dispatch] = useReducer(productReducer, undefined, () => createInitialState());
-  const [caption, setCaption] = useState("");
-  const [notice, setNotice] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const agreementRef = useRef<HTMLDivElement>(null);
   const stateRef = useRef(state);
   stateRef.current = state;
 
   const download = useCallback(async () => {
-    const result = await downloadAgreementPdf(agreementRef.current);
-    setNotice(
-      result.ok
-        ? "Agreement PDF downloaded."
-        : "The agreement is ready — use the Download PDF button.",
-    );
-    return result;
+    return downloadAgreementPdf(agreementRef.current);
   }, []);
 
   const handleToolCall = useCallback(
@@ -34,31 +28,48 @@ export default function App() {
       });
       if (!execution.ignore) {
         dispatch({ type: "REPLACE_STATE", state: execution.nextState });
-        if (call.name === "download_agreement_pdf") setNotice(execution.result.message);
+        if (call.name === "download_agreement_pdf") {
+          dispatch({
+            type: "SET_DOWNLOAD_NOTICE",
+            notice: execution.result.code === "DOWNLOADED" ? "ready" : "blocked",
+          });
+        }
       }
       return JSON.stringify(execution.result);
     },
     [download],
   );
+
   const { status, start, stop } = useVoiceBridge({
     onToolCall: handleToolCall,
     onInterruption: () => dispatch({ type: "INTERRUPT_TURN" }),
-    onCaption: setCaption,
+    onCaption: () => undefined,
   });
 
   return (
     <PresentationShell
       state={state}
       status={status}
-      notice={notice}
-      caption={caption}
+      error={error}
       agreementRef={agreementRef}
       onStart={() => {
-        setNotice(null);
+        setError(null);
         void start();
       }}
       onStop={stop}
-      onDownload={() => { void download(); }}
+      onNavigate={(slideId: SlideId) => dispatch({ type: "SHOW_SLIDE", slideId })}
+      onRuleChange={(ruleId: RuleId, value: string) => {
+        dispatch({
+          type: "APPLY_RULES",
+          rules: { ...state.houseRules, [ruleId]: value } as HouseRules,
+          changedRules: [ruleId],
+        });
+      }}
+      onDownload={() => {
+        void download().then((result) => {
+          dispatch({ type: "SET_DOWNLOAD_NOTICE", notice: result.ok ? "ready" : "blocked" });
+        });
+      }}
     />
   );
 }
